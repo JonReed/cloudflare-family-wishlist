@@ -14,6 +14,9 @@ supply-chain gaps. Those findings were fixed and re-reviewed. A final Daybreak B
 reviewed source. A further release-candidate diff review from `v1.0.0` to `b60c801524e0e3f805504ded8b7bc38e00ed5f00`
 found no concrete plausible vulnerabilities in the changes proposed for v1.1.0.
 
+The [2 December 2026 Daybreak Blue review](#v115-candidate-review) covers the application changes
+since v1.1.4 and records the dependency repairs made while preparing the next release.
+
 | Severity | Original | Remaining |
 | -------- | -------: | --------: |
 | Critical |        0 |         0 |
@@ -488,3 +491,37 @@ website repository. The previously recorded follow-up still applies: its recipie
 needs the shared-link exception, and its feature/privacy copy needs guest reservations and directly
 loaded pictures. This release's user guide and notes describe those behaviours; no brochure deployment
 was performed as part of this release.
+
+## v1.1.5 candidate review
+
+On 2 December 2026, OpenAI Daybreak Blue reviewed all 56 changed files from v1.1.4
+(`dcf630b57bda1447b761498c495c1ddb4586560f`) through `ea49af28a02c3d73737502758bb562ed9b2d8417`.
+The reviewer used local Git and read-only source inspection in a clean checkout. The workbench
+could not resolve the checkout, so the review ran through the Daybreak Blue CLI.
+It found no confirmed application security or privacy issue in that range.
+
+The organiser's reassignment query checks the organiser, buyer, recipient, item, list and current
+guest reservation in one update. A successful transfer preserves the buying status and removes the
+sharing link's authority over the reservation. Other links see only that the gift is reserved.
+The signed-in recipient's query omits claim data. The review also checked the ten-link limit,
+revocation, disabled owners, form-draft recovery and the public privacy page. The page accepts
+GET and HEAD. Guest writes require an exact shared-list route and the existing request checks.
+
+The separate npm advisory check found three affected packages in the candidate lockfile.
+
+| Dependency             | Affected use                             | Repair                                                                                                                                                                                                                                                                                             |
+| ---------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React Router 8.3.1     | Application routing and server rendering | Updated the runtime, development tooling and Node adapter together to 8.5.3. [Route-manifest DoS](https://github.com/advisories/GHSA-2rq8-3rm6-2w8f), [deserialization](https://github.com/advisories/GHSA-qhgm-jj2j-75wj), [redirect escaping](https://github.com/advisories/GHSA-mjj8-rxh9-q8f5) |
+| `cross-spawn` 7.0.6    | ESLint's process launcher                | Updated the transitive dependency to 7.1.2. [Windows command injection](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)                                                                                                                                                                         |
+| `ws` 8.21.0 and 8.22.0 | Miniflare and the Cloudflare Vite plugin | Scoped npm overrides resolve both callers to 8.23.0. [WebSocket memory exhaustion](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)                                                                                                                                                              |
+
+A second read-only Daybreak Blue review checked the repaired manifest and lockfile against a clean
+`npm ci` installation. It confirmed the resolved versions, including both paths to `ws`.
+Before the release version bump, the reviewed lockfile's SHA-256 was
+`1024114df76ec07acfff09c8ed6aadc82a4ca9b5b643fa139466c0bafc425a0a`.
+The final lockfile changes only the two application version entries to 1.1.5.
+
+`npm run audit` reported zero known vulnerabilities. `npm run quality` passed, including 618
+Workers-runtime tests, four setup tests, eight updater integration tests and the production build.
+Verification was local. Live Access policies, production D1, deployed headers and delivery of a
+tagged release to another household are outside this review.
