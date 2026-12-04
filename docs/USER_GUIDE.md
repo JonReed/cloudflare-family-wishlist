@@ -46,12 +46,13 @@ manual entry still works. Core forms work without JavaScript; automatic backgrou
 On someone else's list:
 
 - Choose **I’ll get this** to tell the rest of the family you are handling that gift.
-- Choose **Mark as bought** once you have bought it.
+- Once you’ve bought the gift, you can choose **Mark as bought** to keep track.
 - Made a mistake? **Mark as not bought** keeps your reservation but undoes the purchase status.
 - Changed your mind? **Cancel claim** releases it for someone else.
 
-Bought wishes have a pale green background and a **✓ Bought** label beside the name, so their
-status is visible across the whole row.
+As soon as someone reserves a wish, its row turns pale green and **✓ Reserved** appears beside
+the name. Marking it bought changes the label to **✓ Bought**. Both tell other gift-givers the
+wish is covered.
 
 Other family members can see these buying plans. The person whose wishlist it is cannot: their
 signed-in page does not receive that information. Shared links do show whether gifts are reserved, even if the owner opens the link anonymously. You cannot reserve a gift on your own list.

@@ -45,8 +45,8 @@ export function WishlistItemRow({
   const formId = `edit-${item.id}`;
   const recipientName = wishlist.isOwn ? 'you' : wishlist.owner.displayName;
   const hasClaimControls = !wishlist.isOwn && item.claimVisibility === 'visible';
-  const isBought =
-    !wishlist.isOwn && item.claimVisibility === 'visible' && item.claim?.state === 'purchased';
+  const claim = hasClaimControls ? item.claim : null;
+  const giftLabel = claim && (claim.state === 'purchased' ? 'bought' : 'reserved');
   const handleEditSuccess = useCallback(
     (form: HTMLFormElement) => onItemEdited(item.id, form),
     [item.id, onItemEdited]
@@ -59,7 +59,7 @@ export function WishlistItemRow({
         'wish-row',
         `wish-row-${item.priority}`,
         hasClaimControls ? 'wish-row-with-claim' : null,
-        isBought ? 'wish-row-bought' : null
+        giftLabel ? `wish-row-${giftLabel}` : null
       ]
         .filter(Boolean)
         .join(' ')}
@@ -82,7 +82,7 @@ export function WishlistItemRow({
           <div className="wish-copy">
             <div className="wish-heading">
               <WishTitle itemId={item.id} title={item.title} />
-              {isBought ? <WishGiftLabel state="bought" /> : null}
+              {giftLabel ? <WishGiftLabel state={giftLabel} /> : null}
               <WishPriorityLabel priority={item.priority} />
             </div>
 

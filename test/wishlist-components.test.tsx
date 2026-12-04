@@ -120,6 +120,7 @@ describe('extracted wishlist components', () => {
       /class="priority priority-high"><svg [^>]*aria-hidden="true"[^>]*>.*?<\/svg> Top wish<\/span>/
     );
     expect(html).toContain('value="claim-item"');
+    expect(html).not.toMatch(/wish-row-(reserved|bought)|wish-gift-label/);
     expect(html).toContain('I’ll get this');
     expect(html.indexOf('class="wish-footer"')).toBeLessThan(html.indexOf('value="claim-item"'));
   });
@@ -187,7 +188,9 @@ describe('extracted wishlist components', () => {
       );
       if (state === 'claimed') {
         expect(html).not.toContain('wish-row-bought');
-        expect(html).not.toContain('wish-gift-label');
+        expect(html).toContain('wish-row-reserved');
+        expect(html).toMatch(/class="wish-gift-label">.*?<\/svg> Reserved<\/span>/);
+        expect(html).toContain('You’re getting this');
         expect(html).toContain('Mark as bought');
         expect(html).toContain('Cancel claim');
       } else {
@@ -233,21 +236,22 @@ describe('extracted wishlist components', () => {
     }
   );
 
-  it('omits bought styling and labels when the viewer owns the list or claim visibility is hidden', () => {
-    const purchase: WishlistItem = {
+  it.each(['claimed', 'purchased'] as const)('hides %s highlights from the owner', (state) => {
+    const item: WishlistItem = {
       ...ownItem,
       claimVisibility: 'visible',
       claim: {
-        state: 'purchased',
+        state,
         claimedByMemberId: 'giver',
         claimedByDisplayName: 'Alex',
         isClaimedByViewer: false
       }
     };
-    for (const html of [rowHtml(purchase, true), rowHtml(ownItem, false)]) {
-      expect(html).not.toContain('wish-row-bought');
+    for (const html of [rowHtml(item, true), rowHtml(ownItem, false)]) {
+      expect(html).not.toMatch(/wish-row-(reserved|bought)/);
       expect(html).not.toContain('wish-gift-label');
       expect(html).not.toContain('has bought this');
+      expect(html).not.toContain('is getting this');
       expect(html).not.toContain('Mark as not bought');
     }
   });
@@ -267,6 +271,8 @@ describe('extracted wishlist components', () => {
       false
     );
     expect(html).toContain('Alex is getting this');
+    expect(html).toContain('wish-row-reserved');
+    expect(html).toMatch(/class="wish-gift-label">.*?<\/svg> Reserved<\/span>/);
     expect(html).not.toContain('value="claim-item"');
     expect(html).not.toContain('value="unclaim-item"');
     expect(html).not.toContain('value="mark-purchased"');

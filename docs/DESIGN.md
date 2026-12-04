@@ -233,12 +233,11 @@ not replace the wish name, and repeated adjacent alt text should be avoided.
 On someone else's list, “I’ll get this” is a compact secondary action. A claimed gift shows
 “You’re getting this”, with **Mark as bought** and a quiet **Cancel claim** text action. A bought gift
 shows “You’ve bought this” and **Mark as not bought**, which retains the claim. Choices made by another person are informative
-rather than actionable. Give bought wishes a pale sage wash across the entire row, with a tick and
-**Bought** beside the title. Keep the title, picture, notes and priority readable, retain the sentence
-identifying who bought it, and give the shop link an outlined evergreen treatment. In the signed-in
-family view, claimed wishes keep the ordinary paper row until marked bought; marking a wish as not
-bought restores that appearance. Keep the wish in its existing position. The recipient's signed-in
-list must never receive a bought label or row style.
+rather than actionable. Give claimed and bought wishes the same pale sage wash across the entire row
+and an outlined evergreen shop link. Place a tick and **Reserved** or **Bought** beside the title.
+Keep the sentence identifying the giver. Marking a wish as bought or as not bought changes the label
+in place. Cancelling the claim restores the ordinary paper row and filled shop link. The recipient's
+signed-in list always uses the ordinary row and omits gift status.
 
 On shared lists, give every reserved wish the same sage wash and outlined shop link, with a tick and
 **Reserved** beside its title. This includes the current link's reservations. Show **Bought** only
