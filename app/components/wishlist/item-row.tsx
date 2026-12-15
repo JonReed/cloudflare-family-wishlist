@@ -12,12 +12,24 @@ import { WishGiftLabel } from './gift-label';
 import { Icon } from '../icon';
 import { WishPriorityLabel } from './priority-label';
 import { WishTitle } from './wish-title';
+import { VisibilityField } from './visibility-field';
 
 function formatPrice(amountMinor: number, currency: string): string {
   return new Intl.NumberFormat('en-GB', {
     style: 'currency',
     currency
   }).format(amountMinor / 100);
+}
+
+function restrictionLabel(item: WishlistItem, recipientName: string): string | null {
+  switch (item.visibility) {
+    case 'only-creator':
+      return 'Only you';
+    case 'except-recipient':
+      return `Hidden from ${recipientName}`;
+    case 'everyone':
+      return null;
+  }
 }
 
 export function WishlistItemRow({
@@ -47,6 +59,7 @@ export function WishlistItemRow({
   const hasClaimControls = !wishlist.isOwn && item.claimVisibility === 'visible';
   const claim = hasClaimControls ? item.claim : null;
   const giftLabel = claim && (claim.state === 'purchased' ? 'bought' : 'reserved');
+  const audienceLabel = restrictionLabel(item, wishlist.owner.displayName);
   const handleEditSuccess = useCallback(
     (form: HTMLFormElement) => onItemEdited(item.id, form),
     [item.id, onItemEdited]
@@ -84,8 +97,17 @@ export function WishlistItemRow({
               <WishTitle itemId={item.id} title={item.title} />
               {giftLabel ? <WishGiftLabel state={giftLabel} /> : null}
               <WishPriorityLabel priority={item.priority} />
+              {audienceLabel ? (
+                <span className="wish-audience">
+                  <Icon name={item.visibility === 'only-creator' ? 'lock' : 'eye-off'} />
+                  <span>{audienceLabel}</span>
+                </span>
+              ) : null}
             </div>
 
+            {item.addedBy && !item.addedBy.isViewer ? (
+              <p className="wish-attribution">Added by {item.addedBy.displayName}</p>
+            ) : null}
             {item.notes ? <p className="wish-notes">{item.notes}</p> : null}
             {item.priceAmountMinor !== null && item.priceCurrency ? (
               <p className="wish-price">
@@ -125,6 +147,16 @@ export function WishlistItemRow({
                   action={wishlistFormAction(wishlist.id)}
                   className="edit-form"
                   onSubmissionError={onEditError}
+                  onSubmit={(event) => {
+                    const visibility = new FormData(event.currentTarget).get('visibility');
+                    if (
+                      item.addedBy &&
+                      ((visibility === 'only-creator' && !item.addedBy.isViewer) ||
+                        (visibility === 'except-recipient' && wishlist.isOwn))
+                    ) {
+                      onRemovalStart(item.id);
+                    }
+                  }}
                   onSuccess={(form) => {
                     close();
                     handleEditSuccess(form);
@@ -143,6 +175,15 @@ export function WishlistItemRow({
                             formId={formId}
                             recipientName={recipientName}
                           />
+                          {item.addedBy ? (
+                            <VisibilityField
+                              key={item.visibility}
+                              id={`${formId}-visibility`}
+                              wishlist={wishlist}
+                              item={item}
+                              draft={editDraft?.visibility}
+                            />
+                          ) : null}
                           <div className="form-actions">
                             <button name="intent" value="edit-item" className="button-primary">
                               {isSaving ? 'Saving…' : 'Save changes'}

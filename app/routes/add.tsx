@@ -335,6 +335,10 @@ export default function AddWish({ loaderData, actionData }: Route.ComponentProps
 
             <fieldset className="border border-[color:var(--line)] bg-[color:var(--warm-white)] p-5">
               <legend className="px-2 text-sm font-extrabold">Whose lists should it go on?</legend>
+              <p className="wish-audience">
+                Wishes added to someone else’s list are visible only to you. You can change who sees
+                them from the saved wish.
+              </p>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 {wishlists.map((wishlist) => (
                   <label

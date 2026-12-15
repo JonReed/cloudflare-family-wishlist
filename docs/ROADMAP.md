@@ -53,6 +53,7 @@ happens directly on `main`, and each step keeps the application deployable with 
 - [x] Optional notes, price guidance, priority and safe external product links.
 - [x] Look up product details from a pasted link and offer them as editable suggestions.
 - [x] Add products to one or more family lists from a browser bookmarklet.
+- [x] Choose who can see a gift idea added to someone else's wishlist.
 - [x] Share selected lists outside the family with removable, named links and guest reservations.
 - [x] Validate every mutation server-side.
 

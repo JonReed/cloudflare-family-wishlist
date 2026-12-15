@@ -92,9 +92,9 @@ export function FamilySharing({
         <p className="profile-kicker">Gift ideas for relatives and friends</p>
         <h2 id="family-sharing-title">Sharing links</h2>
         <p>
-          Choose one or more lists to include in a link. Anyone with the link can see their current
-          wishes and manage this link’s reservations without signing in, including the wishlist
-          owner.
+          Anyone with the link, including the wishlist owner, can see wishes set to{' '}
+          <strong>Everyone</strong> on the lists you choose. They can also manage this link’s
+          reservations without signing in.
         </p>
       </div>
 

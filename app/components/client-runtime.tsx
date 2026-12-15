@@ -43,6 +43,7 @@ export function ClientRuntime({
         <script src="/shared-assets/cookie-notice.js" nonce={cspNonce} defer />
         <script src="/shared-assets/product-pictures.js" nonce={cspNonce} defer />
         <script src="/shared-assets/wish-titles.js" nonce={cspNonce} defer />
+        <script src="/shared-assets/guest-reservations.js" type="module" nonce={cspNonce} />
       </>
     );
   }

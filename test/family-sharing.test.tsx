@@ -64,6 +64,8 @@ describe('family sharing', () => {
     const laterMember = await inviteAndProvisionMember(env.DB, admin, 'later@example.com');
     await createWishlistItem(env.DB, admin.id, bob.wishlistId, {
       title: 'Added after sharing',
+      visibility: 'everyone',
+      confirmReveal: 'yes',
       notes: '',
       productUrl: '',
       imageUrl: '',
@@ -175,6 +177,8 @@ describe('family sharing', () => {
     for (const member of [admin, bob, carol]) {
       await createWishlistItem(env.DB, admin.id, member.wishlistId, {
         title: `Gift for ${member.displayName}`,
+        visibility: 'everyone',
+        confirmReveal: 'yes',
         notes: 'Green please',
         productUrl: 'https://example.com/gift',
         imageUrl: 'https://cdn.example.com/gift.webp',
@@ -319,6 +323,9 @@ describe('family sharing', () => {
       { path: '/family', Component: () => <FamilySharing links={links} wishlists={[wishlist]} /> }
     ]);
     const html = renderToStaticMarkup(<Routes initialEntries={['/family']} />);
+    expect(html).toContain(
+      'can see wishes set to <strong>Everyone</strong> on the lists you choose'
+    );
     expect(html).toContain('up to 10 active sharing links');
     expect(html.includes('Create sharing link')).toBe(count < 10);
     expect(html.includes(`Your family has ${count} active sharing links`)).toBe(count >= 10);
@@ -425,6 +432,8 @@ describe('family sharing', () => {
     const { admin, bob } = await fixture();
     await createWishlistItem(env.DB, admin.id, bob.wishlistId, {
       title: 'A picture gift',
+      visibility: 'everyone',
+      confirmReveal: 'yes',
       notes: '',
       productUrl: '',
       imageUrl: 'https://cdn.example.com/gift.webp',

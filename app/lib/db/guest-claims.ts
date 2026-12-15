@@ -1,3 +1,4 @@
+import { WISH_NO_LONGER_VISIBLE } from '../wish-visibility';
 import {
   SHARED_LINKS,
   SHARED_WISHLIST_IDS,
@@ -12,11 +13,18 @@ export class GuestClaimLimitError extends Error {
   }
 }
 
+export class GuestWishNoLongerVisibleError extends SharedWishlistInputError {
+  constructor() {
+    super(WISH_NO_LONGER_VISIBLE);
+  }
+}
+
 // Recheck link membership and enabled owners inside every write, not only in the route loader.
 const SHARED_ITEMS = `SELECT items.id FROM items
   INNER JOIN wishlists ON wishlists.id = items.wishlist_id
   INNER JOIN members AS owners ON owners.id = wishlists.owner_member_id
-  WHERE owners.disabled_at IS NULL AND wishlists.id IN (${SHARED_WISHLIST_IDS})`;
+  WHERE owners.disabled_at IS NULL AND items.visibility = 'everyone'
+    AND wishlists.id IN (${SHARED_WISHLIST_IDS})`;
 
 export async function consumeGuestClaimBudget(db: D1Database, token: string, now = Date.now()) {
   // Both an older address and its displayed address share the same limit on every device.
@@ -63,12 +71,18 @@ export async function changeGuestClaim(
     sql = `UPDATE claims SET state = '${intent === 'bought' ? 'purchased' : 'claimed'}',
     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE ${scope}`;
   else throw new SharedWishlistInputError('Choose a reservation action from the list.');
-  const result = await db
-    .prepare(sql)
-    .bind(await shareLookupKey(token), itemId)
-    .run();
-  if (result.meta.changes !== 1)
-    throw new SharedWishlistInputError(
-      'This gift is no longer available, or this reservation belongs to someone else. Refresh the list to check.'
-    );
+  const linkKey = await shareLookupKey(token);
+  const result = await db.prepare(sql).bind(linkKey, itemId).run();
+  if (result.meta.changes === 1) return;
+
+  const visible = await db
+    .prepare(`SELECT id FROM (${SHARED_ITEMS}) WHERE id = ?2`)
+    .bind(linkKey, itemId)
+    .first();
+  if (!visible) {
+    throw new GuestWishNoLongerVisibleError();
+  }
+  throw new SharedWishlistInputError(
+    'This gift is no longer available, or this reservation belongs to someone else. Refresh the list to check.'
+  );
 }

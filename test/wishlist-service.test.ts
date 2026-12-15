@@ -13,6 +13,12 @@ import {
   updateWishlistItem,
   type ItemInput
 } from '../app/lib/db/wishlists';
+import { changeGuestClaim } from '../app/lib/db/guest-claims';
+import {
+  createFamilyShareLink,
+  createWishlistShareLink,
+  getSharedWishlists
+} from '../app/lib/db/shared-wishlists';
 import { inviteAndProvisionMember } from './family-fixtures';
 
 function itemInput(overrides: Partial<ItemInput> = {}): ItemInput {
@@ -42,6 +48,9 @@ describe('wishlist service', () => {
   beforeEach(async () => {
     await env.DB.batch([
       env.DB.prepare('DELETE FROM product_lookup_limits'),
+      env.DB.prepare('DELETE FROM family_share_link_wishlists'),
+      env.DB.prepare('DELETE FROM family_share_links'),
+      env.DB.prepare('DELETE FROM wishlist_share_links'),
       env.DB.prepare('DELETE FROM claims'),
       env.DB.prepare('DELETE FROM items'),
       env.DB.prepare('DELETE FROM wishlists'),
@@ -77,7 +86,7 @@ describe('wishlist service', () => {
     await expect(
       createWishlistItem(env.DB, member.id, 'not-a-wishlist', itemInput())
     ).rejects.toThrow('wishlist is invalid');
-    await expect(deleteWishlistItem(env.DB, '1')).rejects.toThrow('item is invalid');
+    await expect(deleteWishlistItem(env.DB, member.id, '1')).rejects.toThrow('item is invalid');
   });
 
   it('creates, normalises, updates and deletes an item', async () => {
@@ -115,6 +124,7 @@ describe('wishlist service', () => {
     expect(itemId).toBeTruthy();
     await updateWishlistItem(
       env.DB,
+      member.id,
       itemId,
       itemInput({ title: 'Blue scarf', price: '0', priority: 'low' })
     );
@@ -129,7 +139,7 @@ describe('wishlist service', () => {
       priority: 'low'
     });
 
-    await deleteWishlistItem(env.DB, itemId);
+    await deleteWishlistItem(env.DB, member.id, itemId);
     view = await listFamilyWishlists(env.DB, member.id);
     expect(view[0]?.items).toEqual([]);
   });
@@ -159,6 +169,10 @@ describe('wishlist service', () => {
       true
     );
     expect(view[0]?.items[0]?.id).not.toBe(view[1]?.items[0]?.id);
+    expect(view.map((list) => list.items[0]?.visibility)).toEqual(['everyone', 'only-creator']);
+    expect((await listFamilyWishlists(env.DB, robin.id)).find((list) => list.isOwn)?.items).toEqual(
+      []
+    );
   });
 
   it('adds nothing when any selected family list no longer exists', async () => {
@@ -177,6 +191,191 @@ describe('wishlist service', () => {
 
     const view = await listFamilyWishlists(env.DB, alex.id);
     expect(view.every((wishlist) => wishlist.items.length === 0)).toBe(true);
+  });
+
+  it('filters gift ideas by viewer for reads, counts and mutations', async () => {
+    const creator = await createMember('creator@example.com');
+    const recipient = await createMember('recipient@example.com');
+    const relative = await createMember('relative@example.com');
+    const read = async (viewerId: string) =>
+      (await listFamilyWishlists(env.DB, viewerId)).find(
+        (list) => list.id === recipient.wishlistId
+      );
+    const gift = itemInput({ title: 'Secret gift' });
+    await createWishlistItem(env.DB, creator.id, recipient.wishlistId, gift);
+    const item = (await read(creator.id))?.items[0];
+    if (!item) throw new Error('Expected gift idea');
+    expect(item).toMatchObject({ visibility: 'only-creator', addedBy: { isViewer: true } });
+    expect((await read(recipient.id))?.items).toEqual([]);
+    expect((await read(relative.id))?.items).toEqual([]);
+
+    await expect(updateWishlistItem(env.DB, relative.id, item.id, gift)).rejects.toThrow();
+    await expect(deleteWishlistItem(env.DB, recipient.id, item.id)).rejects.toThrow();
+    await expect(claimWishlistItem(env.DB, relative.id, item.id)).rejects.toThrow();
+
+    await updateWishlistItem(env.DB, creator.id, item.id, {
+      ...gift,
+      previousVisibility: 'only-creator',
+      visibility: 'except-recipient'
+    });
+    expect((await read(recipient.id))?.items).toEqual([]);
+    expect((await read(relative.id))?.items[0]).toMatchObject({
+      visibility: 'except-recipient',
+      addedBy: { displayName: creator.displayName, isViewer: false }
+    });
+    const reveal = { ...gift, previousVisibility: 'except-recipient', visibility: 'everyone' };
+    await expect(updateWishlistItem(env.DB, relative.id, item.id, reveal)).rejects.toThrow(
+      'confirm'
+    );
+    await updateWishlistItem(env.DB, relative.id, item.id, { ...reveal, confirmReveal: 'yes' });
+    await claimWishlistItem(env.DB, relative.id, item.id);
+    const recipientItem = (await read(recipient.id))?.items[0];
+    expect(recipientItem).toMatchObject({ visibility: 'everyone', claimVisibility: 'hidden' });
+    expect(recipientItem).not.toHaveProperty('claim');
+
+    const restrict = { ...gift, previousVisibility: 'everyone', visibility: 'only-creator' };
+    await expect(updateWishlistItem(env.DB, recipient.id, item.id, restrict)).rejects.toThrow(
+      'confirm'
+    );
+    await updateWishlistItem(env.DB, recipient.id, item.id, {
+      ...restrict,
+      confirmRestriction: 'yes'
+    });
+    expect((await read(recipient.id))?.items).toEqual([]);
+    expect((await read(relative.id))?.items).toEqual([]);
+    await expect(unclaimWishlistItem(env.DB, relative.id, item.id)).rejects.toThrow();
+    await expect(setOwnClaimState(env.DB, relative.id, item.id, 'purchased')).rejects.toThrow();
+    await expect(claimWishlistItem(env.DB, creator.id, item.id)).rejects.toThrow();
+    await expect(
+      updateWishlistItem(env.DB, creator.id, item.id, { ...reveal, confirmReveal: 'yes' })
+    ).rejects.toThrow();
+    await updateWishlistItem(env.DB, creator.id, item.id, {
+      ...reveal,
+      previousVisibility: 'only-creator',
+      confirmReveal: 'yes'
+    });
+  });
+
+  it('explains why a signed-in buyer cannot update a reservation from an old tab', async () => {
+    const creator = await createMember('creator@example.com');
+    const recipient = await createMember('recipient@example.com');
+    const buyer = await createMember('buyer@example.com');
+    const gift = itemInput({ visibility: 'everyone', confirmReveal: 'yes' });
+    await createWishlistItem(env.DB, creator.id, recipient.wishlistId, gift);
+    const loadWishes = async () =>
+      (await listFamilyWishlists(env.DB, buyer.id)).find((list) => list.id === recipient.wishlistId)
+        ?.items;
+    const item = (await loadWishes())?.[0];
+    if (!item) throw new Error('Expected a visible gift.');
+    await claimWishlistItem(env.DB, buyer.id, item.id);
+
+    const oldTabItem = (await loadWishes())?.[0];
+    if (!oldTabItem) throw new Error('Expected the reserved gift in the buyer’s old tab.');
+    expect(oldTabItem).toMatchObject({
+      claim: { isClaimedByViewer: true, state: 'claimed' }
+    });
+
+    await updateWishlistItem(env.DB, creator.id, item.id, {
+      ...gift,
+      previousVisibility: 'everyone',
+      visibility: 'only-creator',
+      confirmRestriction: 'yes'
+    });
+
+    await expect(setOwnClaimState(env.DB, buyer.id, oldTabItem.id, 'purchased')).rejects.toThrow(
+      'That gift is no longer visible to you.'
+    );
+    expect(await loadWishes()).toEqual([]);
+    expect(
+      await env.DB.prepare('SELECT state FROM claims WHERE item_id = ?1').bind(item.id).first()
+    ).toEqual({ state: 'claimed' });
+  });
+
+  it('hides restricted items and protects guest reservations on both kinds of links', async () => {
+    const creator = await createMember('creator@example.com');
+    const recipient = await createMember('recipient@example.com');
+    const relative = await createMember('relative@example.com');
+    const guestLink = await createWishlistShareLink(
+      env.DB,
+      creator.id,
+      recipient.wishlistId,
+      'Guest'
+    );
+    const { token: groupLink } = await createFamilyShareLink(
+      env.DB,
+      creator.id,
+      [recipient.wishlistId],
+      'Group'
+    );
+    const gift = itemInput({ title: 'Guest gift', visibility: 'everyone' });
+    await expect(
+      createWishlistItem(env.DB, creator.id, recipient.wishlistId, gift)
+    ).rejects.toThrow('confirm');
+    await createWishlistItem(env.DB, creator.id, recipient.wishlistId, {
+      ...gift,
+      confirmReveal: 'yes'
+    });
+    const item = (await getSharedWishlists(env.DB, guestLink))[0]?.items[0];
+    if (!item) throw new Error('Expected shared gift');
+    await changeGuestClaim(env.DB, guestLink, item.id, 'claim');
+    await changeGuestClaim(env.DB, guestLink, item.id, 'bought');
+    await updateWishlistItem(env.DB, relative.id, item.id, {
+      ...gift,
+      visibility: 'only-creator',
+      previousVisibility: 'everyone',
+      confirmRestriction: 'yes'
+    });
+    for (const link of [guestLink, groupLink]) {
+      expect((await getSharedWishlists(env.DB, link))[0]?.items).toEqual([]);
+      for (const intent of ['claim', 'release', 'bought', 'unbought']) {
+        await expect(changeGuestClaim(env.DB, link, item.id, intent)).rejects.toThrow();
+      }
+    }
+    await updateWishlistItem(env.DB, creator.id, item.id, {
+      ...gift,
+      visibility: 'except-recipient',
+      previousVisibility: 'only-creator'
+    });
+    expect((await getSharedWishlists(env.DB, guestLink))[0]?.items).toEqual([]);
+    await updateWishlistItem(env.DB, creator.id, item.id, {
+      ...gift,
+      previousVisibility: 'except-recipient',
+      confirmReveal: 'yes'
+    });
+    expect((await getSharedWishlists(env.DB, guestLink))[0]?.items[0]?.reservation).toBe('bought');
+    expect((await getSharedWishlists(env.DB, groupLink))[0]?.items[0]?.reservation).toBe(
+      'reserved'
+    );
+  });
+
+  it('validates the audience and keeps recipient-authored wishes visible', async () => {
+    const recipient = await createMember('recipient@example.com');
+    const relative = await createMember('relative@example.com');
+    await expect(
+      createWishlistItem(
+        env.DB,
+        relative.id,
+        recipient.wishlistId,
+        itemInput({ visibility: 'friends' })
+      )
+    ).rejects.toThrow('who can see');
+    await createWishlistItem(env.DB, recipient.id, recipient.wishlistId, itemInput());
+    const item = (await listFamilyWishlists(env.DB, recipient.id))[0]?.items[0];
+    if (!item) throw new Error('Expected recipient-authored wish');
+    expect(item.visibility).toBe('everyone');
+    expect(item.addedBy).toBeUndefined();
+    await expect(
+      updateWishlistItem(
+        env.DB,
+        relative.id,
+        item.id,
+        itemInput({
+          visibility: 'except-recipient',
+          previousVisibility: 'everyone',
+          confirmRestriction: 'yes'
+        })
+      )
+    ).rejects.toThrow();
   });
 
   it('requires at least one list and limits bookmarklet bulk adds', async () => {

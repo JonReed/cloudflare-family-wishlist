@@ -73,8 +73,8 @@ Retrieve current Cloudflare and React Router documentation before relying on API
   There is no public sign-up flow, and a wishlist can receive wishes before its owner signs in.
 - The first provisioned member has the `admin` role and is called the family organiser in the UI.
   Later members default to `member`; role controls family admission on `/family`; sharing is available to every admitted member.
-- Every admitted member can see and edit every enabled member's wishlist. “Owner” and “gift-giver” are contextual
-  relationships, not permission roles.
+- Every admitted member can open every enabled member's wishlist and edit the wishes they can see.
+  Gift ideas can be restricted to their creator or to the signed-in family excluding the recipient.
 - Claims are separate rows. Other family members can see them; the wishlist owner must not receive
   them at all. The SQL join and the returned TypeScript union enforce this.
 - React Router loaders and actions call the D1 service layer. Core flows use ordinary server-rendered
@@ -152,7 +152,8 @@ development data are safe within this repository.
 ## Product scope
 
 - One wishlist per member.
-- All admitted family members can view and edit enabled family members' wishlists.
+- All admitted family members can open enabled family members' wishlists and edit visible wishes.
+- Restricted wishes must be omitted from unauthorised reads and actions, including shared links.
 - Disabled owners' lists remain stored but cannot be viewed, edited or shared until re-added.
 - Claim state is visible to other gift-givers but hidden from the list owner.
 - Authentication is Cloudflare Access email OTP with an exact email allow-list.

@@ -213,6 +213,7 @@ items
   id (UUID) PK
   wishlist_id FK
   created_by_member_id FK -> members
+  visibility: everyone | except-recipient | only-creator
   position, title, notes, product link, image link, price, priority
        |
        | 1:0..1 (claims.item_id is the primary key)
@@ -271,7 +272,23 @@ creation time. The item expression index mirrors that exact rank expression and 
 order. The family-wide result may still perform a small outer sort to keep the viewer's list first
 and the remaining family names alphabetical.
 
-## Claim privacy by construction
+## Wish visibility and claim privacy
+
+The signed-in item join applies visibility before returning item fields, so an empty list remains
+available and its displayed count includes only the wishes the viewer sees. Only `everyone` items
+are eligible for public reads and guest actions, including through legacy links. Signed-in item and claim mutations
+enforce the same viewer rules. Visibility changes match the
+previous value in the write so a stale edit cannot skip a confirmation or reverse a more recent
+visibility choice. Claims remain stored through these changes. When a reservation action from an
+old tab fails, the guest and signed-in flows check whether the viewer can still see the wish. An
+inaccessible wish gets the same message whether hidden or removed. JavaScript can use the action
+result to open a dialog over the already-rendered list. Dismissing it fetches the current list, and
+the conflict response never includes the inaccessible wish. Ordinary form posts render the current
+list with a warning.
+
+The migration preserves the audience of existing wishes. After a household saves a restricted wish,
+any rollback must keep the visibility checks in signed-in and public routes. Earlier Workers read
+every wish on each enabled wishlist.
 
 The most important boundary is implemented twice in the wishlist service:
 
@@ -622,7 +639,7 @@ Only POST to the exact shared-list path bypasses Access; the Worker and action b
 forms and bounded bodies. Public pages use `Referrer-Policy: same-origin` so native forms send a valid
 Origin, while external links retain `noreferrer`. Shared HTML remains private/no-store and omits
 the authenticated client runtime. Its optional scripts handle the one-time footer notice, picture
-failures and expandable titles.
+failures, expandable titles and the reservation dialog.
 
 The sharing URL is the reservation identity. New guest claims store the active link's full canonical
 `token_hash` in `guest_token_hash` and copy its name into `share_link_name`. Both the original URL and

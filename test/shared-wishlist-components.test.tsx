@@ -17,6 +17,36 @@ describe('shared wishlist reservation presentation', () => {
     expect(html).toContain('href="/shared/cookies"');
   });
 
+  it('describes an empty shared list in terms of what was shared', () => {
+    const token = 'a'.repeat(22);
+    const loaderData = { wishlists: [{ id: 'list-1', ownerDisplayName: 'Sam', items: [] }], token };
+    const html = renderToStaticMarkup(
+      <SharedWishlistPage
+        loaderData={loaderData}
+        params={{ token }}
+        matches={[
+          {
+            id: 'root',
+            params: {},
+            pathname: '/',
+            loaderData: { cspNonce: 'test', isPublicShare: true },
+            handle: undefined
+          },
+          {
+            id: 'routes/shared-wishlist',
+            params: { token },
+            pathname: `/shared/${token}`,
+            loaderData,
+            handle: undefined
+          }
+        ]}
+      />
+    );
+
+    expect(html).toContain('0 shared wishes');
+    expect(html).toContain('No wishes have been shared on this list.');
+  });
+
   it.each(['available', 'reserved', 'yours', 'bought'] as const)(
     'marks reserved and bought rows using only the guest-visible state: %s',
     (reservation: SharedWishlistItem['reservation']) => {
@@ -67,6 +97,7 @@ describe('shared wishlist reservation presentation', () => {
       );
 
       expect(html).toContain('A good book');
+      expect(html).toContain('1 shared wish</p>');
       expect(html).toMatch(
         /class="priority priority-high"><svg [^>]*aria-hidden="true"[^>]*>.*?<\/svg> Top wish<\/span>/
       );

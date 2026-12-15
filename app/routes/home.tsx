@@ -4,6 +4,7 @@ import { ensureMemberForEmail } from '../lib/db/members';
 import {
   listFamilyWishlists,
   listGuestClaimBuyers,
+  WishNoLongerVisibleError,
   WishlistInputError,
   type ItemInput,
   createWishlistItem,
@@ -23,7 +24,8 @@ import {
   ProductMetadataError
 } from '../lib/product-metadata';
 import { productFormDraft, submittedWishDraft } from '../lib/wishlist-form-draft';
-import { redirect } from 'react-router';
+import { unavailableReservationAction } from '../lib/wish-visibility';
+import { data, redirect } from 'react-router';
 import { SiteHeader } from '../components/site-header';
 import { WishlistTags } from '../components/wishlist-tags';
 import { WishlistSheet } from '../components/wishlist/sheet';
@@ -80,7 +82,11 @@ function itemInput(formData: FormData): ItemInput {
     productUrl: formData.get('productUrl'),
     imageUrl: formData.get('imageUrl'),
     price: formData.get('price'),
-    priority: formData.get('priority')
+    priority: formData.get('priority'),
+    visibility: formData.get('visibility'),
+    previousVisibility: formData.get('previousVisibility'),
+    confirmReveal: formData.get('confirmReveal'),
+    confirmRestriction: formData.get('confirmRestriction')
   };
 }
 
@@ -135,7 +141,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         break;
       case 'edit-item': {
         const itemId = formString(formData, 'itemId');
-        await updateWishlistItem(env.DB, itemId, itemInput(formData));
+        await updateWishlistItem(env.DB, member.id, itemId, itemInput(formData));
         if (formData.get('enhancedEdit') === 'true') {
           return { wishlistId, itemId, updated: 'edit' as const };
         }
@@ -143,7 +149,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       }
       case 'delete-item': {
         const itemId = formString(formData, 'itemId');
-        await deleteWishlistItem(env.DB, itemId);
+        await deleteWishlistItem(env.DB, member.id, itemId);
         if (formData.get('enhancedEdit') === 'true') {
           return { wishlistId, itemId, updated: 'delete' as const };
         }
@@ -184,6 +190,10 @@ export async function action({ request, context }: Route.ActionArgs) {
 
     return redirect(`/?list=${encodeURIComponent(wishlistId)}#wishlist`);
   } catch (error) {
+    if (error instanceof WishNoLongerVisibleError) {
+      const unavailableAction = unavailableReservationAction(formData.get('intent'));
+      return data({ error: error.message, unavailableAction }, { status: 409 });
+    }
     if (error instanceof WishlistInputError) {
       const wishlistId = formData.get('wishlistId');
       const intent = formData.get('intent');

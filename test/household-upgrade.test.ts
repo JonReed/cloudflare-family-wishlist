@@ -184,11 +184,18 @@ describe('existing household upgrades', () => {
         .first()
     ).toEqual({ first_signed_in_at: null });
 
-    // The next migration is additive: previous Worker queries and named tokens keep working.
+    // Later migrations preserve the existing rows and keep their wishes visible on named links.
+    const [members, wishlists, items = [], ...rest] = afterProvisioning;
+    const afterVisibility = [
+      members,
+      wishlists,
+      items.map((item) => ({ ...item, visibility: 'everyone' })),
+      ...rest
+    ];
     await applyD1Migrations(db, env.TEST_MIGRATIONS);
-    expect(await snapshot(db)).toEqual(afterProvisioning);
+    expect(await snapshot(db)).toEqual(afterVisibility);
     await applyD1Migrations(db, env.TEST_MIGRATIONS);
-    expect(await snapshot(db)).toEqual(afterProvisioning);
+    expect(await snapshot(db)).toEqual(afterVisibility);
     expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
     expect(await db.prepare('PRAGMA quick_check').first()).toEqual({ quick_check: 'ok' });
 
@@ -263,7 +270,7 @@ describe('existing household upgrades', () => {
     });
     const after = await snapshot(db);
     expect(after[1]).toEqual(afterProvisioning[1]);
-    expect(after.slice(2, 4)).toEqual(before.slice(2, 4));
+    expect(after.slice(2, 4)).toEqual(afterVisibility.slice(2, 4));
     expect(after[5]).toEqual(before[5]);
   });
 });

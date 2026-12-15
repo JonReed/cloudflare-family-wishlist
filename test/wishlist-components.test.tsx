@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ItemFields } from '../app/components/wishlist/item-fields';
 import { WishlistItemRow } from '../app/components/wishlist/item-row';
+import { VisibilityField } from '../app/components/wishlist/visibility-field';
 import { productFormDraft, submittedWishDraft } from '../app/lib/wishlist-form-draft';
 import type { FamilyWishlist, WishlistItem } from '../app/lib/db/wishlists';
 
@@ -17,6 +18,7 @@ const ownItem: WishlistItem = {
   priceCurrency: null,
   priority: 'normal',
   position: 0,
+  visibility: 'everyone',
   claimVisibility: 'hidden'
 };
 
@@ -130,6 +132,82 @@ describe('extracted wishlist components', () => {
       '<span class="priority priority-low">Nice to have</span>'
     );
   });
+
+  it('labels restricted wishes beside the title and credits other contributors separately', () => {
+    const item = {
+      ...ownItem,
+      addedBy: { displayName: 'Alex', isViewer: true }
+    };
+    const everyone = rowHtml(item, false);
+    expect(everyone).not.toContain('class="wish-audience"');
+    expect(everyone).not.toContain('class="wish-attribution"');
+    expect(everyone).toContain('>Only you</option>');
+
+    const privateWish = rowHtml({ ...item, visibility: 'only-creator' }, false);
+    expect(privateWish).toMatch(
+      /class="wish-heading">.*<span class="wish-audience">.*aria-hidden="true".*<span>Only you<\/span><\/span><\/div>/
+    );
+    expect(privateWish).not.toContain('class="wish-attribution"');
+
+    const surprise = rowHtml(
+      { ...item, visibility: 'except-recipient', addedBy: { ...item.addedBy, isViewer: false } },
+      false
+    );
+    expect(surprise).toMatch(
+      /class="wish-heading">.*<span class="wish-audience">.*aria-hidden="true".*<span>Hidden from Sam<\/span><\/span><\/div>/
+    );
+    expect(surprise).toContain('<p class="wish-attribution">Added by Alex</p>');
+    expect(surprise).toContain('>Only Alex</option>');
+  });
+
+  it('keeps the native visibility picker and confirmations in order before saving', () => {
+    const html = rowHtml(
+      {
+        ...ownItem,
+        visibility: 'except-recipient',
+        addedBy: { displayName: 'Alex', isViewer: true }
+      },
+      false
+    );
+
+    expect(html).toContain('<label for="edit-wish-1-visibility" class="form-label">Visible to');
+    expect(html).toContain(
+      '<select id="edit-wish-1-visibility" name="visibility" aria-describedby="edit-wish-1-visibility-sharing-hint">'
+    );
+    expect(html).toContain(
+      '<p id="edit-wish-1-visibility-sharing-hint" class="wish-visibility-hint">Only wishes set to <strong>Everyone</strong> appear on sharing links.</p>'
+    );
+    expect(html).toContain('value="except-recipient" selected="">Family except Sam</option>');
+    expect(html).toContain('value="only-creator" data-visibility-notice="restrict"');
+    expect(html).toContain('value="everyone" data-visibility-notice="reveal">Everyone</option>');
+    expect(html.indexOf('name="visibility"')).toBeLessThan(html.indexOf('name="confirmReveal"'));
+    expect(html.indexOf('name="confirmRestriction"')).toBeLessThan(html.indexOf('Save changes'));
+  });
+
+  it.each([undefined, 'only-creator'] as const)(
+    'puts Family except Sam first and preserves a draft audience of %s',
+    (draft) => {
+      const html = renderToStaticMarkup(
+        <VisibilityField
+          id="add-list-visibility"
+          wishlist={{
+            id: 'list-1',
+            owner: { id: 'member-1', displayName: 'Sam' },
+            isOwn: false,
+            items: []
+          }}
+          draft={draft}
+        />
+      );
+
+      expect(html.match(/<option value="[^"]+"/g)).toEqual([
+        '<option value="except-recipient"',
+        '<option value="only-creator"',
+        '<option value="everyone"'
+      ]);
+      expect(html).toContain(`value="${draft ?? 'except-recipient'}" selected=""`);
+    }
+  );
 
   it('offers assignment only for a visible guest reservation with eligible buyers', () => {
     const guestItem: WishlistItem = {

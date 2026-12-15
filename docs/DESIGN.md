@@ -93,8 +93,9 @@ the organiser adds them again.
 **Manage** is the single creation and management surface for sharing links. A visible
 **Share this list** shortcut in the active wishlist heading opens that page's **Sharing links**
 section with the current list ticked. Visiting the section directly leaves checkboxes unticked.
-The form lets any member choose one or more lists and asks who the link is for, with an example such
-as “Uncle David”. Explain that this private name helps the family recognise it later.
+The form lets any member choose one or more lists and explains that guests see wishes set to
+**Everyone** on those lists. Ask who the link is for, with an example such as “Uncle David”. Explain
+that this private name helps the family recognise it later.
 
 Creating a link stays beside the form when JavaScript is available. Show “Creating link…” and
 disable repeat submissions while waiting, then select the new address ready to copy and refresh the
@@ -152,6 +153,15 @@ result. The same add remains an ordinary server form and redirect without JavaSc
 without a link remains supported. Titles, useful buying notes, an
 approximate price and a human description of priority are enough.
 
+Where visibility is available, put a compact native **Visible to** picker below a dashed rule in
+the form footer. Put **Family except [name]** first and select it by default when adding to someone
+else's list. Explain below the picker that only wishes set to **Everyone** appear on sharing links.
+Put the confirmation between the picker and save when revealing a wish to the recipient or narrowing
+its audience. Keep the warning about narrowing independent of reservation status. Beside the title
+of a restricted wish, put a small **Only you** or **Hidden from [name]** tag that can wrap on smaller
+screens. Show the tag only for restricted wishes. When someone other than the viewer and recipient
+added the wish, credit them on a separate line.
+
 Failed product lookups keep their friendly message and manual-entry route. A collapsed **Technical
 details** disclosure below the message shows a safe, selectable troubleshooting summary; **Copy
 diagnostics** appears when clipboard support is available. Keep it out of successful and empty states,
@@ -205,6 +215,12 @@ support Escape and an explicit Cancel button, and restore focus on dismissal. Do
 backdrop clicks. If an edit has changed, ask whether to keep editing or discard changes before closing.
 While a save or removal is pending, keep the dialog open and disable repeat actions. Without
 JavaScript or native dialog support, retain the ordinary inline disclosures and forms.
+
+When a reservation action fails because the wish became hidden, show a compact dialog over the
+list the visitor already had open. Dim the list without blurring it, and place the dialog away from
+the attempted action. **Refresh wishlist**, Escape and a backdrop click all refresh the list and
+restore its previous scroll position as closely as possible. Use the same dialog for family members
+and guests. Plain form submissions show the warning on the refreshed list.
 
 Put **Remove** below **Edit this wish** inside the dropdown, outside the editor. It names the wish,
 explains that removal cannot be undone, and requires **Yes, remove this wish** before submitting.
@@ -271,8 +287,9 @@ When a sharing link includes several lists, introduce it with **Family wishlists
 gift tags used for member navigation. On shared pages the tags jump to each person's paper sheet;
 their decorative images load from the public shared-assets path. Give the tag board the same full
 page width as the signed-in selector, so the same names wrap at the same viewport widths. Only the
-paper sheets use the narrower reading width. Each selected list has its own
-heading and wish count, including a clear empty state. Keep the whole view readable without scripts.
+paper sheets use the narrower reading width. Each selected list has its own heading and shared wish
+count. Use **No wishes have been shared on this list.** for any empty shared list. Keep the whole
+view readable without scripts.
 
 ### Finding the right person
 

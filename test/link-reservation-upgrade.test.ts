@@ -57,7 +57,9 @@ it('upgrades v1.1.3 reservations without losing data and safely retries applied 
   expect((await db.prepare('SELECT * FROM claims ORDER BY item_id').all()).results).toEqual(
     claimsBefore.map((claim) => ({ ...claim, share_link_name: null }))
   );
-  expect((await db.prepare('SELECT * FROM items ORDER BY id').all()).results).toEqual(itemsBefore);
+  expect((await db.prepare('SELECT * FROM items ORDER BY id').all()).results).toEqual(
+    itemsBefore.map((item) => ({ ...item, visibility: 'everyone' }))
+  );
   expect((await db.prepare('SELECT * FROM family_share_links').all()).results).toEqual(linksBefore);
 
   // During a rolling update, the previous Worker can still write its old column list.
