@@ -23,8 +23,7 @@ export function VisibilityField({
   const addedBy = item?.addedBy;
   const otherCreator = addedBy && !addedBy.isViewer ? addedBy.displayName : undefined;
   const draftVisibility = otherCreator && draft === 'only-creator' ? undefined : draft;
-  const sharingHintId = `${id}-sharing-hint`;
-  const privateHintId = `${id}-private-hint`;
+  const guidanceId = `${id}-guidance`;
   const labels: Record<WishVisibility, string> = {
     'only-creator': otherCreator ? `Only ${otherCreator}` : 'Only you',
     'except-recipient': `Family except ${recipient}`,
@@ -41,7 +40,7 @@ export function VisibilityField({
           <select
             id={id}
             name="visibility"
-            aria-describedby={otherCreator ? `${privateHintId} ${sharingHintId}` : sharingHintId}
+            aria-describedby={guidanceId}
             defaultValue={draftVisibility ?? item?.visibility ?? DEFAULT_ADD_WISH_VISIBILITY}
           >
             {visibilityChoices.map((visibility) => (
@@ -58,14 +57,12 @@ export function VisibilityField({
           <Icon name="chevron" />
         </div>
       </div>
-      {otherCreator ? (
-        <p id={privateHintId} className="wish-visibility-hint">
-          <em>Only the person who added this wish can make it private.</em>
+      <div id={guidanceId} className="wish-visibility-guidance">
+        {otherCreator ? <p>Only {otherCreator} can make this wish private.</p> : null}
+        <p>
+          <strong>Everyone</strong> includes {recipient} and anyone with a shared link.
         </p>
-      ) : null}
-      <p id={sharingHintId} className="wish-visibility-hint">
-        Only wishes set to <strong>Everyone</strong> appear on sharing links.
-      </p>
+      </div>
       <label className="wish-visibility-confirmation" data-visibility-confirmation="reveal">
         <input type="checkbox" name="confirmReveal" value="yes" />
         <span>

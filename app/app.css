@@ -1456,8 +1456,9 @@ html.has-action-dialog {
   margin-top: 0.9rem;
 }
 
+.wish-visibility-field + .form-actions,
 .add-form-sidebar .wish-visibility-field + .button-primary {
-  margin-top: 0.55rem;
+  margin-top: 1.5rem;
 }
 
 .mutation-submit-status {
@@ -1677,7 +1678,7 @@ html.has-action-dialog {
 .wish-visibility-field {
   margin-top: 1rem;
   border-top: 1px dashed rgb(48 51 41 / 0.25);
-  padding-top: 0.45rem;
+  padding-top: 1rem;
 }
 
 .wish-visibility-choice {
@@ -1730,15 +1731,22 @@ html.has-action-dialog {
   }
 }
 
-.wish-visibility-hint,
+.wish-visibility-guidance {
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.wish-visibility-guidance p {
+  margin: 0;
+}
+
 .wish-visibility-confirmation {
   margin-top: 0.6rem;
   color: var(--muted);
   font-size: 0.82rem;
   line-height: 1.5;
-}
-
-.wish-visibility-confirmation {
   display: flex;
   align-items: baseline;
   gap: 0.55rem;

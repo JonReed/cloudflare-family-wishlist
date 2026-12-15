@@ -160,10 +160,10 @@ describe('extracted wishlist components', () => {
     expect(surprise).toContain('>Family except Sam</option>');
     expect(surprise).toContain('>Everyone</option>');
     expect(surprise).toMatch(/<option value="only-creator" disabled=""[^>]*>Only Alex<\/option>/);
+    expect(surprise).toContain('aria-describedby="edit-wish-1-visibility-guidance"');
     expect(surprise).toContain(
-      'aria-describedby="edit-wish-1-visibility-private-hint edit-wish-1-visibility-sharing-hint"'
+      '<p>Only Alex can make this wish private.</p><p><strong>Everyone</strong> includes Sam and anyone with a shared link.</p>'
     );
-    expect(surprise).toContain('Only the person who added this wish can make it private.');
 
     const recipientView = rowHtml({ ...item, addedBy: { ...item.addedBy, isViewer: false } }, true);
     expect(recipientView).not.toContain('name="visibility"');
@@ -181,14 +181,14 @@ describe('extracted wishlist components', () => {
 
     expect(html).toContain('<label for="edit-wish-1-visibility" class="form-label">Visible to');
     expect(html).toContain(
-      '<select id="edit-wish-1-visibility" name="visibility" aria-describedby="edit-wish-1-visibility-sharing-hint">'
+      '<select id="edit-wish-1-visibility" name="visibility" aria-describedby="edit-wish-1-visibility-guidance">'
     );
     expect(html).toContain(
-      '<p id="edit-wish-1-visibility-sharing-hint" class="wish-visibility-hint">Only wishes set to <strong>Everyone</strong> appear on sharing links.</p>'
+      '<p><strong>Everyone</strong> includes Sam and anyone with a shared link.</p>'
     );
     expect(html).toContain('value="except-recipient" selected="">Family except Sam</option>');
     expect(html).toContain('value="only-creator" data-visibility-notice="restrict"');
-    expect(html).not.toContain('Only the person who added this wish can make it private.');
+    expect(html).not.toContain('can make this wish private.');
     expect(html).toContain('value="everyone" data-visibility-notice="reveal">Everyone</option>');
     expect(html.indexOf('name="visibility"')).toBeLessThan(html.indexOf('name="confirmReveal"'));
     expect(html.indexOf('name="confirmRestriction"')).toBeLessThan(html.indexOf('Save changes'));

@@ -156,8 +156,9 @@ approximate price and a human description of priority are enough.
 Where visibility is available, put a compact native **Visible to** picker below a dashed rule in
 the form footer. Put **Family except [name]** first and select it by default when adding to someone
 else's list. For editors who did not add the wish, disable the **Only [creator’s name]** option
-and explain below the picker that only the person who added the wish can make it private. Explain
-that only wishes set to **Everyone** appear on sharing links.
+and name who can make the wish private. Below the picker, group that line with the explanation
+that **Everyone** includes the recipient and anyone with a shared link. Use 14px text with a 20px
+line height and leave a clear gap before the actions.
 Put the confirmation between the picker and save when revealing a wish to the recipient or narrowing
 its audience. Keep the warning about narrowing independent of reservation status. Beside the title
 of a restricted wish, put a small **Only you** or **Hidden from [name]** tag that can wrap on smaller
