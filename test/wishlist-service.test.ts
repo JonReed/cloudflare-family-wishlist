@@ -329,6 +329,8 @@ describe('wishlist service', () => {
     });
     const item = (await getSharedWishlists(env.DB, guestLink))[0]?.items[0];
     if (!item) throw new Error('Expected shared gift');
+    expect(item).not.toHaveProperty('addedBy');
+    expect(item).not.toHaveProperty('creatorId');
     await changeGuestClaim(env.DB, guestLink, item.id, 'claim');
     await changeGuestClaim(env.DB, guestLink, item.id, 'bought');
     await updateWishlistItem(env.DB, creator.id, item.id, {
@@ -375,7 +377,19 @@ describe('wishlist service', () => {
     const item = (await listFamilyWishlists(env.DB, recipient.id))[0]?.items[0];
     if (!item) throw new Error('Expected recipient-authored wish');
     expect(item.visibility).toBe('everyone');
-    expect(item.addedBy).toBeUndefined();
+    expect(item.addedBy).toEqual({
+      displayName: recipient.displayName,
+      isViewer: true,
+      isWishlistOwner: true
+    });
+    const relativeLists = await listFamilyWishlists(env.DB, relative.id);
+    expect(
+      relativeLists.find((list) => list.id === recipient.wishlistId)?.items[0]?.addedBy
+    ).toEqual({
+      displayName: recipient.displayName,
+      isViewer: false,
+      isWishlistOwner: true
+    });
     await expect(
       updateWishlistItem(
         env.DB,

@@ -86,6 +86,10 @@ model terms such as “one list per member”.
 Wishes are grouped automatically: top wishes first, ordinary wishes next and nice-to-have wishes
 last. Within each group, the newest addition appears first.
 
+On someone else’s list, each wish shows who added it, so gift-givers can tell what the recipient
+asked for and what someone suggested. Your contributions read **Added by you**. On your own list,
+only wishes added by someone else show attribution. Shared links omit attribution.
+
 ### Keep a gift idea private
 
 On someone else's list, **Visible to** defaults to **Family except [name]** so the signed-in family

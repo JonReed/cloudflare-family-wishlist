@@ -105,8 +105,10 @@ export function WishlistItemRow({
               ) : null}
             </div>
 
-            {item.addedBy && !item.addedBy.isViewer ? (
-              <p className="wish-attribution">Added by {item.addedBy.displayName}</p>
+            {item.addedBy && (!wishlist.isOwn || !item.addedBy.isViewer) ? (
+              <p className="wish-attribution">
+                Added by {item.addedBy.isViewer ? 'you' : item.addedBy.displayName}
+              </p>
             ) : null}
             {item.notes ? <p className="wish-notes">{item.notes}</p> : null}
             {item.priceAmountMinor !== null && item.priceCurrency ? (
@@ -165,7 +167,7 @@ export function WishlistItemRow({
                             formId={formId}
                             recipientName={recipientName}
                           />
-                          {!wishlist.isOwn && item.addedBy ? (
+                          {!wishlist.isOwn && item.addedBy && !item.addedBy.isWishlistOwner ? (
                             <VisibilityField
                               key={item.visibility}
                               id={`${formId}-visibility`}

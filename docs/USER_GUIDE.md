@@ -31,6 +31,9 @@ When you add a gift idea to someone else’s list, look for **Visible to** above
 - **Everyone** includes the recipient and people with a sharing link for that list.
 
 Saved wishes with a restricted audience show **Only you** or **Hidden from [name]** beside the title.
+On someone else’s list, a line beneath each title shows who added the wish, including **Added by you**
+for your own contributions. On your list, that line appears on wishes others added. Guests using a
+sharing link see the wishes without attribution.
 
 On another person’s list, you can choose **Only you** for ideas you added. For ideas added by
 someone else, choose **Family except [name]** or **Everyone**. The picker shows

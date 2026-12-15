@@ -136,18 +136,18 @@ describe('extracted wishlist components', () => {
   it('labels restricted wishes beside the title and credits other contributors separately', () => {
     const item = {
       ...ownItem,
-      addedBy: { displayName: 'Alex', isViewer: true }
+      addedBy: { displayName: 'Alex', isViewer: true, isWishlistOwner: false }
     };
     const everyone = rowHtml(item, false);
     expect(everyone).not.toContain('class="wish-audience"');
-    expect(everyone).not.toContain('class="wish-attribution"');
+    expect(everyone).toContain('<p class="wish-attribution">Added by you</p>');
     expect(everyone).toContain('>Only you</option>');
 
     const privateWish = rowHtml({ ...item, visibility: 'only-creator' }, false);
     expect(privateWish).toMatch(
       /class="wish-heading">.*<span class="wish-audience">.*aria-hidden="true".*<span>Only you<\/span><\/span><\/div>/
     );
-    expect(privateWish).not.toContain('class="wish-attribution"');
+    expect(privateWish).toContain('<p class="wish-attribution">Added by you</p>');
 
     const surprise = rowHtml(
       { ...item, visibility: 'except-recipient', addedBy: { ...item.addedBy, isViewer: false } },
@@ -167,6 +167,20 @@ describe('extracted wishlist components', () => {
 
     const recipientView = rowHtml({ ...item, addedBy: { ...item.addedBy, isViewer: false } }, true);
     expect(recipientView).not.toContain('name="visibility"');
+    expect(recipientView).toContain('<p class="wish-attribution">Added by Alex</p>');
+
+    const wishlistOwnerWish = {
+      ...ownItem,
+      addedBy: { displayName: 'Sam', isViewer: false, isWishlistOwner: true }
+    };
+    const otherList = rowHtml(wishlistOwnerWish, false);
+    expect(otherList).toContain('<p class="wish-attribution">Added by Sam</p>');
+    expect(otherList).not.toContain('name="visibility"');
+    const ownList = rowHtml({
+      ...wishlistOwnerWish,
+      addedBy: { ...wishlistOwnerWish.addedBy, isViewer: true }
+    });
+    expect(ownList).not.toContain('class="wish-attribution"');
   });
 
   it('keeps the native visibility picker and confirmations in order before saving', () => {
@@ -174,7 +188,7 @@ describe('extracted wishlist components', () => {
       {
         ...ownItem,
         visibility: 'except-recipient',
-        addedBy: { displayName: 'Alex', isViewer: true }
+        addedBy: { displayName: 'Alex', isViewer: true, isWishlistOwner: false }
       },
       false
     );

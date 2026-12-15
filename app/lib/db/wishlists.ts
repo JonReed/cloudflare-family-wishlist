@@ -31,7 +31,7 @@ type WishlistItemBase = {
   priority: ItemPriority;
   position: number;
   visibility: WishVisibility;
-  addedBy?: { displayName: string; isViewer: boolean };
+  addedBy?: { displayName: string; isViewer: boolean; isWishlistOwner: boolean };
 };
 
 export type WishlistItem = WishlistItemBase &
@@ -125,8 +125,7 @@ const LIST_FAMILY_WISHLISTS = `
   FROM wishlists
   INNER JOIN members ON members.id = wishlists.owner_member_id
   LEFT JOIN items ON items.wishlist_id = wishlists.id AND ${visibleWish('?1')}
-  LEFT JOIN members AS creators
-    ON creators.id = items.created_by_member_id AND creators.id <> wishlists.owner_member_id
+  LEFT JOIN members AS creators ON creators.id = items.created_by_member_id
   LEFT JOIN claims
     ON claims.item_id = items.id
     AND wishlists.owner_member_id <> ?1
@@ -324,7 +323,8 @@ export async function listFamilyWishlists(
         ? {
             addedBy: {
               displayName: row.creator_display_name,
-              isViewer: row.creator_id === viewerId
+              isViewer: row.creator_id === viewerId,
+              isWishlistOwner: row.creator_id === row.owner_member_id
             }
           }
         : {})

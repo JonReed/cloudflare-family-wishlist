@@ -162,8 +162,10 @@ line height and leave a clear gap before the actions.
 Put the confirmation between the picker and save when revealing a wish to the recipient or narrowing
 its audience. Keep the warning about narrowing independent of reservation status. Beside the title
 of a restricted wish, put a small **Only you** or **Hidden from [name]** tag that can wrap on smaller
-screens. Show the tag only for restricted wishes. When someone other than the viewer and recipient
-added the wish, credit them on a separate line.
+screens. Show the tag only for restricted wishes. On other people’s lists, use a muted line
+beneath each title to say who added the wish, including **Added by you** for the viewer’s own
+contributions. On their own list, show that line only for wishes added by someone else. Keep it
+separate from buying status and omit it from shared links.
 
 Failed product lookups keep their friendly message and manual-entry route. A collapsed **Technical
 details** disclosure below the message shows a safe, selectable troubleshooting summary; **Copy
