@@ -13,6 +13,18 @@ import { WishGiftLabel } from './gift-label';
 import { Icon } from '../icon';
 import { WishPriorityLabel } from './priority-label';
 import { WishTitle } from './wish-title';
+import { VisibilityField } from './visibility-field';
+
+function restrictionLabel(item: WishlistItem, recipientName: string): string | null {
+  switch (item.visibility) {
+    case 'only-creator':
+      return 'Only you';
+    case 'except-recipient':
+      return `Hidden from ${recipientName}`;
+    case 'everyone':
+      return null;
+  }
+}
 
 export function WishlistItemRow({
   wishlist,
@@ -43,6 +55,7 @@ export function WishlistItemRow({
   const hasClaimControls = !wishlist.isOwn && item.claimVisibility === 'visible';
   const claim = hasClaimControls ? item.claim : null;
   const giftLabel = claim && (claim.state === 'purchased' ? 'bought' : 'reserved');
+  const audienceLabel = restrictionLabel(item, wishlist.owner.displayName);
   const handleEditSuccess = useCallback(
     (form: HTMLFormElement) => onItemEdited(item.id, form),
     [item.id, onItemEdited]
@@ -80,8 +93,19 @@ export function WishlistItemRow({
               <WishTitle itemId={item.id} title={item.title} />
               {giftLabel ? <WishGiftLabel state={giftLabel} /> : null}
               <WishPriorityLabel priority={item.priority} />
+              {audienceLabel ? (
+                <span className="wish-audience">
+                  <Icon name={item.visibility === 'only-creator' ? 'lock' : 'eye-off'} />
+                  <span>{audienceLabel}</span>
+                </span>
+              ) : null}
             </div>
 
+            {item.addedBy && (!wishlist.isOwn || !item.addedBy.isViewer) ? (
+              <p className="wish-attribution">
+                Added by {item.addedBy.isViewer ? 'you' : item.addedBy.displayName}
+              </p>
+            ) : null}
             {item.notes ? <p className="wish-notes">{item.notes}</p> : null}
             {item.priceAmountMinor !== null && item.priceCurrency ? (
               <p className="wish-price">
@@ -127,7 +151,7 @@ export function WishlistItemRow({
                   }}
                 >
                   {({ error, isPending, submittedIntent }) => {
-                    const isSaving = isPending && submittedIntent === 'edit-item';
+                    const isSaving = isPending && submittedIntent === 'edit-wish';
 
                     return (
                       <>
@@ -140,8 +164,23 @@ export function WishlistItemRow({
                             formId={formId}
                             recipientName={recipientName}
                           />
+                          {!wishlist.isOwn && item.visibilityControl ? (
+                            <VisibilityField
+                              key={item.visibility}
+                              id={`${formId}-visibility`}
+                              wishlist={wishlist}
+                              item={item}
+                              draft={editDraft?.visibility}
+                            />
+                          ) : (
+                            <input
+                              type="hidden"
+                              name="previousVisibility"
+                              value={item.visibility}
+                            />
+                          )}
                           <div className="form-actions">
-                            <button name="intent" value="edit-item" className="button-primary">
+                            <button name="intent" value="edit-wish" className="button-primary">
                               {isSaving ? 'Saving…' : 'Save changes'}
                             </button>
                             {enhanced ? (

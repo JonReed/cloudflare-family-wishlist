@@ -68,6 +68,7 @@ export function ClaimControls({ wishlist, item }: ClaimProps) {
       action={wishlistFormAction(wishlist.id)}
       actionKey={`gift:${item.id}`}
       className="wish-gift-actions"
+      showUnavailableDialog
     >
       {({ isPending, submittedIntent }) => (
         <>

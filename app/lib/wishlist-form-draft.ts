@@ -1,11 +1,13 @@
 import { fillMissingProductDraft } from './product-draft';
 import type { ItemInput } from './db/wishlists';
 import type { ProductMetadata } from './product-metadata';
+import { isWishVisibility, type WishVisibility } from './wish-visibility';
 
 export type ProductFormDraft = ProductMetadata & {
   priceCurrency: string;
   notes: string;
   priority: 'low' | 'normal' | 'high';
+  visibility?: WishVisibility;
 };
 
 export function submittedCurrency(formData: FormData): string {
@@ -39,11 +41,13 @@ function isDraftPriority(value: string): value is ProductFormDraft['priority'] {
 
 export function submittedWishDraft(formData: FormData): ProductFormDraft {
   const priority = boundedDraftValue(formData, 'priority', 16);
+  const visibility = formData.get('visibility');
   return {
     priceCurrency: submittedCurrency(formData),
     productUrl: boundedDraftValue(formData, 'productUrl', 2048),
     title: boundedDraftValue(formData, 'title', 160),
     price: boundedDraftValue(formData, 'price', 32),
+    ...(isWishVisibility(visibility) ? { visibility } : {}),
     imageUrl: boundedDraftValue(formData, 'imageUrl', 2048),
     notes: boundedDraftValue(formData, 'notes', 2000),
     priority: isDraftPriority(priority) ? priority : 'normal',

@@ -28,7 +28,7 @@ export function AddWishForm({ actionKey, children, onSuccess, ...formProps }: Ad
   const enhancementMarkerRef = useRef<HTMLInputElement>(null);
   const handledResultRef = useRef<AddWishResult | null>(null);
 
-  const isPending = fetcher.state !== 'idle' && fetcher.formData?.get('intent') === 'add-item';
+  const isPending = fetcher.state !== 'idle' && fetcher.formData?.get('intent') === 'add-wish';
   const error =
     fetcher.state === 'idle' && typeof fetcher.data?.error === 'string' ? fetcher.data.error : null;
   const succeeded = fetcher.state === 'idle' && fetcher.data?.updated === 'add';

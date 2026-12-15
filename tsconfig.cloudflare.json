@@ -4,6 +4,7 @@
     ".react-router/types/**/*",
     "app/**/*",
     "public/product-urls.d.ts",
+    "public/shared-assets/unavailable-gift-dialog.d.ts",
     "app/**/.server/**/*",
     "app/**/.client/**/*",
     "workers/**/*",

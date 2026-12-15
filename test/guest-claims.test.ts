@@ -18,26 +18,33 @@ import {
   createWishlistItem,
   listFamilyWishlists,
   releaseGuestClaim,
-  setOwnClaimState
+  setOwnClaimState,
+  updateWishlistItem
 } from '../app/lib/db/wishlists';
 import { changeGuestClaim, consumeGuestClaimBudget } from '../app/lib/db/guest-claims';
 import { action, loader } from '../app/routes/shared-wishlist';
 import { inviteAndProvisionMember } from './family-fixtures';
 
 const origin = 'https://wishlist.example';
-async function fixture({ organiserOwnsList = true } = {}) {
+const guestGift = {
+  title: 'Guest gift',
+  notes: '',
+  productUrl: '',
+  imageUrl: '',
+  price: '',
+  priority: 'normal'
+};
+async function fixture({ organiserOwnsList = true, giftAddedByGiver = false } = {}) {
   const organiser = await ensureMemberForEmail(env.DB, 'admin@example.com', 'admin@example.com');
   const owner = organiserOwnsList
     ? organiser
     : await inviteAndProvisionMember(env.DB, organiser, 'owner@example.com');
   const giver = await inviteAndProvisionMember(env.DB, organiser, 'giver@example.com');
-  await createWishlistItem(env.DB, owner.id, owner.wishlistId, {
-    title: 'Guest gift',
-    notes: '',
-    productUrl: '',
-    imageUrl: '',
-    price: '',
-    priority: 'normal'
+  const creator = giftAddedByGiver ? giver : owner;
+  await createWishlistItem(env.DB, creator.id, owner.wishlistId, {
+    ...guestGift,
+    visibility: 'everyone',
+    confirmReveal: 'yes'
   });
   const item = (await listFamilyWishlists(env.DB, owner.id))[0].items[0];
   const token = await createWishlistShareLink(env.DB, owner.id, owner.wishlistId, 'Uncle David');
@@ -63,6 +70,22 @@ function request(token: string, intent: string, itemId = '', extra: Record<strin
 }
 async function reservation(token: string) {
   return (await getSharedWishlists(env.DB, token))[0].items[0].reservation;
+}
+
+async function hideReservedGift() {
+  const { giver, item, token } = await fixture({ giftAddedByGiver: true });
+  await action({ ...routeArgs(token), request: request(token, 'claim', item.id) });
+  const oldTab = await loader(routeArgs(token));
+  expect(oldTab.data.wishlists[0].items[0].reservation).toBe('yours');
+
+  await updateWishlistItem(env.DB, giver.id, item.id, {
+    ...guestGift,
+    previousVisibility: 'everyone',
+    visibility: 'except-recipient',
+    confirmRestriction: 'yes'
+  });
+  expect((await loader(routeArgs(token))).data.wishlists[0].items).toEqual([]);
+  return { giver, oldTab };
 }
 
 describe('link-owned guest reservations', () => {
@@ -133,6 +156,46 @@ describe('link-owned guest reservations', () => {
     }
   });
 
+  it('rejects reservation changes submitted from a tab opened before the wish was hidden', async () => {
+    const { oldTab } = await hideReservedGift();
+    const { token } = oldTab.data;
+    const { id } = oldTab.data.wishlists[0].items[0];
+
+    for (const [intent, unavailableAction] of [
+      ['bought', 'mark it as bought'],
+      ['release', 'cancel your reservation']
+    ]) {
+      expect(
+        await action({ ...routeArgs(token), request: request(token, intent, id) })
+      ).toMatchObject({
+        data: { error: 'That gift is no longer visible to you.', unavailableAction },
+        init: { status: 409 }
+      });
+    }
+  });
+
+  it('lets the same guest link manage its original reservation when the wish is shared again', async () => {
+    const { giver, oldTab } = await hideReservedGift();
+    const { token } = oldTab.data;
+    const { id } = oldTab.data.wishlists[0].items[0];
+
+    await updateWishlistItem(env.DB, giver.id, id, {
+      ...guestGift,
+      previousVisibility: 'except-recipient',
+      visibility: 'everyone',
+      confirmReveal: 'yes'
+    });
+
+    expect((await loader(routeArgs(token))).data.wishlists[0].items[0]).toMatchObject({
+      id,
+      reservation: 'yours'
+    });
+    const changed = await action({ ...routeArgs(token), request: request(token, 'bought', id) });
+    expect(changed).toBeInstanceOf(Response);
+    expect(changed).toHaveProperty('status', 303);
+    expect(await reservation(token)).toBe('bought');
+  });
+
   it('isolates two named links to the same wishlist, including purchase state and posted credentials', async () => {
     const f = await fixture();
     const other = await createWishlistShareLink(
@@ -152,6 +215,10 @@ describe('link-owned guest reservations', () => {
       });
       forged.headers.set('Cookie', '__Host-wishlist-guest=' + 'a'.repeat(43));
       expect(await action({ ...routeArgs(other), request: forged })).toMatchObject({
+        data: {
+          error:
+            'This gift is no longer available, or this reservation belongs to someone else. Refresh the list to check.'
+        },
         init: { status: 409 }
       });
     }
@@ -392,6 +459,20 @@ describe('link-owned guest reservations', () => {
     const crossOrigin = request(f.token, 'claim', f.item.id);
     crossOrigin.headers.set('Origin', 'https://attacker.example');
     await expect(action({ ...args, request: crossOrigin })).rejects.toMatchObject({ status: 403 });
+    for (const name of ['itemId', 'intent']) {
+      const original = request(f.token, 'claim', f.item.id);
+      const body = new URLSearchParams({ intent: 'claim', itemId: f.item.id });
+      body.append(name, name === 'intent' ? 'release' : crypto.randomUUID());
+      const duplicate = new Request(original.url, {
+        method: 'POST',
+        headers: original.headers,
+        body
+      });
+      expect(await action({ ...args, request: duplicate })).toMatchObject({
+        init: { status: 409 }
+      });
+      expect(await reservation(f.token)).toBe('available');
+    }
     for (const [intent, itemId] of [
       ['claim', 'invalid'],
       ['edit', f.item.id],

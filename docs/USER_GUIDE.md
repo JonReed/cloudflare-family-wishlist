@@ -11,8 +11,7 @@ the one-time code from Cloudflare Access. There is no separate wishlist password
 Your organiser can prepare your list before you first sign in.
 
 Choose **My wishlist** or another person's gift tag to switch lists. Everyone admitted to your
-family space can add, edit and remove wishes on every list. Treat it as a shared family notebook,
-not a private diary.
+family space can add wishes on every list and edit or remove the wishes they can see.
 
 Choose **Cookies & privacy** in the footer to open the full page. Guests can read it from a shared wishlist without signing in. Its short introduction appears once in each browser in a
 separate bar at the bottom of the screen, with no acceptance step.
@@ -23,6 +22,27 @@ Add a wish on the list you want it to appear on. A name is enough. A shop link, 
 rough price and priority are optional. High-priority wishes appear first.
 Experiences and homemade gifts belong here just as much as products.
 Press Enter in the wish name to add it. If a field needs correcting, the form keeps your draft.
+
+When you add a gift idea to someone else’s list, look for **Visible to** above **Add to the list**.
+
+- **Family except [name]** is the default. It lets the signed-in family coordinate a surprise for
+  that person.
+- **Only you** keeps the idea to yourself.
+- **Everyone** includes the recipient and people with a sharing link for that list.
+
+Saved wishes with a restricted audience show **Only you** or **Hidden from [name]** beside the title.
+New wishes normally show who added them. Your contributions say **Added by you** on other people’s
+lists. On your list, you only see names for wishes added by others. Older wishes keep their
+original labels. Shared links never show who added a wish.
+
+By default, only the person who added a gift idea can change who sees it. If your organiser
+allows other gift-givers to do this too, they can switch between **Family except [name]** and
+**Everyone** for ideas they can see. Only the person who added an idea can make it private.
+Wishes you add to your own list stay on **Everyone**.
+
+Confirm before revealing an idea to the recipient or narrowing its audience. A buyer who loses
+access keeps their reservation or purchase and can manage it again when the wish is visible again.
+Anyone who saw it earlier may still have a copy open.
 
 Long wish names show two lines to keep the list compact. Choose **Show full title** to read the rest,
 then **Show less** to fold it away. This works on shared lists too. Without JavaScript, names appear
@@ -37,10 +57,28 @@ finishes. A fetching message explains what is happening. The fields receiving pr
 the save button wait for lookup, but you can write **Anything else to know?**, choose a priority and
 select the family lists to add it to. Choose **Enter details myself** to stop waiting and fill in the
 product fields yourself; a late result will not overwrite your work.
+Wishes added this way to someone else’s list start private. Open a saved wish to change who can see it.
 
 The **Add from anywhere** page explains the optional phone shortcuts and desktop browser button.
 You can also just copy a link into the wishlist. If a shop blocks lookup or gives incomplete details,
 manual entry still works. Core forms work without JavaScript; automatic background lookup needs it.
+
+## Choose who can share gift ideas
+
+The organiser can change these options for the household. Changing a setting leaves each
+wish’s current audience in place.
+
+1. Open **Manage**.
+2. Choose **Family settings** under **On this page**.
+3. Under **Who can change who sees a gift idea?**, keep **Only the person who added it** or
+   choose **Other gift-givers too**. This also affects existing ideas. Other gift-givers could
+   reveal an idea to its recipient and anyone with a sharing link.
+4. Under **Show who added new wishes?**, choose **Show names to the family** or **Hide names**.
+   This affects wishes added from now on. Existing wishes keep their labels.
+5. Choose **Save wish settings**.
+
+**Done when** you see **Wish settings saved.** If another tab changed the settings, refresh the
+page and review both choices before saving again.
 
 ## Choose your family's currency
 
@@ -101,8 +139,9 @@ private name you will recognise, then choose **Create sharing link** and copy th
 **Share this list** on a wishlist takes you to the same form with that list already ticked.
 Anyone in the family can create and manage sharing links.
 
-Anyone with the address can view those selected people's current wishes without signing in, but
-cannot edit them or see who is buying anything. They can reserve gifts, and everyone with the link can see which gifts are reserved. New family members are not added automatically.
+Anyone with the address can view wishes set to **Everyone** on the selected lists without signing in.
+They can reserve gifts, and everyone with the link can see which gifts are reserved. Wish editing and
+buyer names stay in the signed-in family view. New family members are not added automatically.
 When the link includes several lists, gift tags at the top jump to each person's list.
 Reserved wishes have a pale green background and a **✓ Reserved** label beside the name. This stays
 the same whether someone else is planning to buy the gift or has bought it. Your own purchases show

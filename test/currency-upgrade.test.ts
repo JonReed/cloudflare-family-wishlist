@@ -3,7 +3,6 @@ import { env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 
 import { getFamilyCurrency, setFamilyCurrency } from '../app/lib/db/family-settings';
-import { changeGuestClaim } from '../app/lib/db/guest-claims';
 import { ensureMemberForEmail } from '../app/lib/db/members';
 import { createFamilyShareLink, getSharedWishlists } from '../app/lib/db/shared-wishlists';
 import { listFamilyWishlists, updateWishlistItem } from '../app/lib/db/wishlists';
@@ -28,24 +27,37 @@ it('upgrades a household at 0016 with priced wishes and a live guest reservation
       .run();
   const book = crypto.randomUUID();
   await oldInsert(book, 1499);
-  const { token } = await createFamilyShareLink(db, admin.id, [owner.wishlistId], 'Grandparents');
-  await changeGuestClaim(db, token, book, 'claim');
-  await changeGuestClaim(db, token, book, 'bought');
-  const original = await getSharedWishlists(db, token);
+  const { token, shareLinkId } = await createFamilyShareLink(
+    db,
+    admin.id,
+    [owner.wishlistId],
+    'Grandparents'
+  );
+  await db
+    .prepare(
+      `INSERT INTO claims (item_id, guest_token_hash, state, share_link_name)
+    SELECT ?1, token_hash, 'purchased', name FROM family_share_links WHERE id = ?2`
+    )
+    .bind(book, shareLinkId)
+    .run();
   const claim = await db.prepare('SELECT * FROM claims WHERE item_id = ?1').bind(book).first();
-  await expect(db.prepare(FIRST_LOGIN_SCHEMA_QUERY).all()).rejects.toThrow('family_settings');
+  await expect(db.prepare(FIRST_LOGIN_SCHEMA_QUERY).all()).rejects.toThrow(
+    /family_settings|items.visibility/
+  );
 
   await applyD1Migrations(db, env.TEST_MIGRATIONS);
   expect((await db.prepare(FIRST_LOGIN_SCHEMA_QUERY).all()).results).toEqual([]);
   expect(await getFamilyCurrency(db)).toBe('GBP');
-  expect(await getSharedWishlists(db, token)).toEqual(original);
+  expect((await getSharedWishlists(db, token))[0].items).toMatchObject([
+    { id: book, priceAmountMinor: 1499, priceCurrency: 'GBP', reservation: 'bought' }
+  ]);
   // The previous Worker may still be serving requests after the migration finishes.
   const duringUpgrade = crypto.randomUUID();
   await oldInsert(duringUpgrade, 0);
   await setFamilyCurrency(db, admin.id, 'JPY');
   await applyD1Migrations(db, env.TEST_MIGRATIONS);
   expect(await getFamilyCurrency(db)).toBe('JPY');
-  await updateWishlistItem(db, book, {
+  await updateWishlistItem(db, owner.id, book, {
     title: 'Illustrated book',
     notes: '',
     priority: 'normal',

@@ -62,7 +62,7 @@ async function fixture() {
   const owner = await inviteAndProvisionMember(env.DB, admin, 'removed@example.com');
   const other = await inviteAndProvisionMember(env.DB, admin, 'other@example.com');
   for (const member of [owner, other])
-    await createWishlistItem(env.DB, admin.id, member.wishlistId, input);
+    await createWishlistItem(env.DB, member.id, member.wishlistId, input);
   const lists = await listFamilyWishlists(env.DB, admin.id);
   const ownerItem = lists.find((list) => list.id === owner.wishlistId)?.items[0];
   const otherItem = lists.find((list) => list.id === other.wishlistId)?.items[0];
@@ -143,7 +143,7 @@ describe('disabled wishlist visibility', () => {
 
   it('rejects stale wish and claim mutations without changing retained data', async () => {
     const { admin, owner, other, ownerItem } = await fixture();
-    await createWishlistItem(env.DB, admin.id, owner.wishlistId, {
+    await createWishlistItem(env.DB, owner.id, owner.wishlistId, {
       ...input,
       title: 'Unclaimed wish'
     });
@@ -160,9 +160,9 @@ describe('disabled wishlist visibility', () => {
       createWishlistItems(env.DB, admin.id, [other.wishlistId, owner.wishlistId], input)
     ).rejects.toThrow();
     await expect(
-      updateWishlistItem(env.DB, ownerItem.id, { ...input, title: 'Changed' })
+      updateWishlistItem(env.DB, admin.id, ownerItem.id, { ...input, title: 'Changed' })
     ).rejects.toThrow();
-    await expect(deleteWishlistItem(env.DB, ownerItem.id)).rejects.toThrow();
+    await expect(deleteWishlistItem(env.DB, admin.id, ownerItem.id)).rejects.toThrow();
     await expect(claimWishlistItem(env.DB, other.id, unclaimed.id)).rejects.toThrow();
     await expect(setOwnClaimState(env.DB, admin.id, ownerItem.id, 'claimed')).rejects.toThrow();
     await expect(unclaimWishlistItem(env.DB, admin.id, ownerItem.id)).rejects.toThrow();

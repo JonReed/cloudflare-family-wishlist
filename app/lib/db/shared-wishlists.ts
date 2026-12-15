@@ -521,7 +521,7 @@ export async function getSharedWishlists(
        FROM shared_wishlist_ids
        INNER JOIN wishlists ON wishlists.id = shared_wishlist_ids.wishlist_id
        INNER JOIN members ON members.id = wishlists.owner_member_id
-       LEFT JOIN items ON items.wishlist_id = wishlists.id
+       LEFT JOIN items ON items.wishlist_id = wishlists.id AND items.visibility = 'everyone'
        LEFT JOIN claims ON claims.item_id = items.id
        WHERE members.disabled_at IS NULL
        ORDER BY

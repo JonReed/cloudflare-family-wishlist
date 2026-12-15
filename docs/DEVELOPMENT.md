@@ -215,6 +215,10 @@ after reading the account-specific private handoff and verifying the active Wran
   and preserve their wishlist and history. Keep interrupted invitations and removals repairable.
 - Filter disabled owners from family/public reads, and reject stale wish,
   claim and sharing mutations. Keep the retained data hidden until re-invitation succeeds.
+- Keep visibility, active membership and the current organiser policy inside the guarded SQL
+  writes. Only authorised family joins may use `restricted_wishlist_id`. Public and previous
+  Worker queries must continue to join on `wishlist_id` alone. Test old tabs and both audience
+  changes with an existing reservation. Keep author labels independent of reservation state.
 - Treat `ACCESS_MANAGEMENT_API_TOKEN` as a secret. Keep the account and application identifiers in
   deployment configuration, not family-facing output.
 - Keep the Access application at the setup-enforced 30-day duration. Run
@@ -242,8 +246,9 @@ after reading the account-specific private handoff and verifying the active Wran
   guarded inserts to enforce ten active household links. Preserve existing tokens and show their
   currently visible lists in the same inventory. Test mixed concurrent creation, legacy revocation,
   invalid selections and disabled actors/owners.
-- Keep generated CSS and the display-only `cookie-notice.js`, `product-pictures.js` and `wish-titles.js` helpers under `/shared-assets/*`;
-  do not move authenticated JavaScript bundles into that public Access bypass. Shared pages omit
+- Keep generated CSS, display helpers and the guest reservation scripts under `/shared-assets/*`.
+  Guest actions use same-origin forms and refresh from the server after a visibility conflict.
+  Keep authenticated JavaScript bundles behind Access. Shared pages omit
   the React client runtime; their HTTPS picture requests go directly to the image host. Their
   optional helpers remember the one-time footer notice, hide failed pictures and collapse long titles
   with an accessible full-title disclosure. The notice preference is shared by family and public pages:
@@ -332,6 +337,8 @@ after reading the account-specific private handoff and verifying the active Wran
 | `test/family-sharing-route.test.ts`     | member sharing, organiser admission boundary, Access preflight and server forms      |
 | `test/public-share-path.test.ts`        | exact public read/POST authentication exceptions and log redaction                   |
 | `test/public-share-worker.test.ts`      | Worker auth boundary, public privacy and token invalidation                          |
+| `test/wish-visibility.test.ts`          | 0017 upgrade, previous Worker joins and claim preservation                           |
+| `test/routes/wish-visibility.test.ts`   | native add and edit actions, settings, stale tabs and form permissions               |
 | `test/wishlist-service.test.ts`         | CRUD validation, ordering, claims, concurrency and owner privacy                     |
 
 `vitest.config.ts` runs tests through the Cloudflare pool. `test/apply-migrations.ts` applies every SQL
@@ -344,6 +351,9 @@ authorisation, a referrer, client IP headers or an explicit compression header.
 
 The current test suite provides extensive Workers-runtime coverage, complemented by deliberate manual
 UI verification on desktop and mobile for complete interaction and visual confidence.
+
+The tests in `test/routes` use the generated Worker bindings to type-check full route imports.
+Their TypeScript project keeps the Worker’s environment variables out of Node setup-script fixtures.
 
 ## Keep generated and private files in their right place
 

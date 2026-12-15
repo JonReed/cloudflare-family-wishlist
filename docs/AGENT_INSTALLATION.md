@@ -200,7 +200,7 @@ npm run setup:check -- --before-login
 ```
 
 Require no pending migrations, readable member/wishlist/invitation tables including
-`members.first_signed_in_at`, the initial `family_settings` currency row, and the intended D1
+`members.first_signed_in_at`, the wish visibility columns, the initial `family_settings` row, and the intended D1
 UUID on every traffic-bearing Worker version. The site should still fail closed before Access
 configuration. That intermediate state is not a completed installation.
 
@@ -286,13 +286,17 @@ cannot access that browser session.
 
 1. Open the site in a private browser and sign in as the organiser. **Done when:** their wishlist appears.
 2. In **Manage**, add one approved test family member by exact email. **Done when:** the list exists and says **Not signed in yet**.
-3. Add a test wish to that member's list. **Done when:** the wish appears before they sign in.
-4. Have that member sign in. **Done when:** the same list and wish appear and **Manage** says **Joined**.
-5. As the organiser, choose **I’ll get this** on the test wish. **Done when:** the organiser sees the claim but its owner does not after refreshing.
-6. Choose **Mark as bought** on that wish. **Done when:** only the gift-giver sees its purchase state.
-7. In **Manage → Sharing**, create a link for the test list. **Done when:** it opens signed out without wish-editing controls and allows guest reservations.
-8. Stop sharing that link in **Manage**. **Done when:** the old link no longer opens the list.
-9. Try an uninvited email controlled by a tester. **Done when:** it cannot reach family lists.
+3. Open the invited member’s list. **Done when** their name appears above the list.
+4. Enter a harmless test wish. **Done when** its name appears in the add form.
+5. Set **Visible to** to **Everyone**. **Done when** the confirmation box appears.
+6. Tick the box confirming who can see the wish. **Done when** the box is checked.
+7. Choose **Add to the list**. **Done when** the wish appears without a restriction label.
+8. Have that member sign in. **Done when:** the same list and wish appear and **Manage** says **Joined**.
+9. As the organiser, choose **I’ll get this** on the test wish. **Done when:** the organiser sees the claim but its owner does not after refreshing.
+10. Choose **Mark as bought** on that wish. **Done when:** only the gift-giver sees its purchase state.
+11. In **Manage → Sharing**, create a link for the test list. **Done when:** it opens signed out without wish-editing controls and allows guest reservations.
+12. Stop sharing that link in **Manage**. **Done when:** the old link no longer opens the list.
+13. Try an uninvited email controlled by a tester. **Done when:** it cannot reach family lists.
 
 Record each actual result, including checks awaiting another person's participation. Do not keep
 an agent running for hours waiting for a tester or GitHub's first scheduled event. Leave a precise

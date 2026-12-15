@@ -59,8 +59,8 @@ function blankProduct(productUrl: string, currency: string): ProductFormDraft {
 
 function selectedWishlistIds(formData: FormData): string[] {
   return formData
-    .getAll('wishlistIds')
-    .filter((wishlistId): wishlistId is string => typeof wishlistId === 'string');
+    .getAll('targetWishlistIds')
+    .map((wishlistId) => (typeof wishlistId === 'string' ? wishlistId : ''));
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -137,7 +137,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   try {
-    if (intent !== 'add-item') {
+    if (intent !== 'add-wish') {
       throw new WishlistInputError('Choose whether to fill in the details or add the wish.');
     }
     await createWishlistItems(env.DB, member.id, wishlistIds, itemInput(formData));
@@ -322,6 +322,10 @@ export default function AddWish({ loaderData, actionData }: Route.ComponentProps
 
             <fieldset className="border border-[color:var(--line)] bg-[color:var(--warm-white)] p-5">
               <legend className="px-2 text-sm font-extrabold">Whose lists should it go on?</legend>
+              <p className="wish-audience">
+                Wishes added to someone else’s list are visible only to you. You can change who sees
+                them from the saved wish.
+              </p>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 {wishlists.map((wishlist) => (
                   <label
@@ -330,7 +334,7 @@ export default function AddWish({ loaderData, actionData }: Route.ComponentProps
                   >
                     <input
                       type="checkbox"
-                      name="wishlistIds"
+                      name="targetWishlistIds"
                       value={wishlist.id}
                       defaultChecked={
                         actionData
@@ -352,7 +356,7 @@ export default function AddWish({ loaderData, actionData }: Route.ComponentProps
               <button
                 type="submit"
                 name="intent"
-                value="add-item"
+                value="add-wish"
                 className="button-primary"
                 disabled={isSaving}
               >

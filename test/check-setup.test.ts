@@ -86,7 +86,7 @@ describe('setup checker', () => {
         }),
         {}
       )
-    ).rejects.toThrow('family currency is missing');
+    ).rejects.toThrow('Family settings are missing');
   });
   it('parses comments and trailing commas from wrangler JSONC', () => {
     expect(
@@ -190,7 +190,8 @@ describe('setup checker', () => {
       )
     ).resolves.toEqual(
       expect.arrayContaining([
-        expect.stringContaining('member, wishlist and invitation schema'),
+        expect.stringContaining('member, wishlist, wish and invitation tables are readable'),
+        expect.stringContaining('family settings are valid'),
         expect.stringContaining('Access setup is still required')
       ])
     );

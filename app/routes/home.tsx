@@ -5,6 +5,7 @@ import { ensureMemberForEmail } from '../lib/db/members';
 import {
   listFamilyWishlists,
   listGuestClaimBuyers,
+  WishNoLongerVisibleError,
   WishlistInputError,
   createWishlistItem,
   updateWishlistItem,
@@ -19,7 +20,8 @@ import { lookupProduct } from '../lib/product-lookup';
 import { ProductLookupRateLimitError } from '../lib/db/product-lookups';
 import { ProductMetadataError } from '../lib/product-metadata';
 import { itemInput, productFormDraft, submittedWishDraft } from '../lib/wishlist-form-draft';
-import { redirect } from 'react-router';
+import { unavailableReservationAction } from '../lib/wish-visibility';
+import { data, redirect } from 'react-router';
 import { SiteHeader } from '../components/site-header';
 import { WishlistTags } from '../components/wishlist-tags';
 import { WishlistSheet } from '../components/wishlist/sheet';
@@ -64,12 +66,24 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 function formString(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  if (typeof value !== 'string') {
+  const values = formData.getAll(name);
+  const [value] = values;
+  if (values.length !== 1 || typeof value !== 'string') {
     throw new WishlistInputError('This page is out of date. Refresh it and try again.');
   }
 
   return value;
+}
+
+function wishInput(formData: FormData) {
+  const optional = (name: string) => (formData.has(name) ? formString(formData, name) : null);
+  return {
+    ...itemInput(formData),
+    visibility: optional('visibility'),
+    previousVisibility: optional('previousVisibility'),
+    confirmReveal: optional('confirmReveal'),
+    confirmRestriction: optional('confirmRestriction')
+  };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -106,15 +120,16 @@ export async function action({ request, context }: Route.ActionArgs) {
           };
         }
       }
-      case 'add-item':
-        await createWishlistItem(env.DB, member.id, wishlistId, itemInput(formData));
+      // New intent names let a previous Worker reject forms with audience choices.
+      case 'add-wish':
+        await createWishlistItem(env.DB, member.id, wishlistId, wishInput(formData));
         if (formData.get('enhancedAdd') === 'true') {
           return { wishlistId, updated: 'add' as const };
         }
         break;
-      case 'edit-item': {
+      case 'edit-wish': {
         const itemId = formString(formData, 'itemId');
-        await updateWishlistItem(env.DB, itemId, itemInput(formData));
+        await updateWishlistItem(env.DB, member.id, itemId, wishInput(formData));
         if (formData.get('enhancedEdit') === 'true') {
           return { wishlistId, itemId, updated: 'edit' as const };
         }
@@ -122,7 +137,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       }
       case 'delete-item': {
         const itemId = formString(formData, 'itemId');
-        await deleteWishlistItem(env.DB, itemId);
+        await deleteWishlistItem(env.DB, member.id, itemId);
         if (formData.get('enhancedEdit') === 'true') {
           return { wishlistId, itemId, updated: 'delete' as const };
         }
@@ -163,16 +178,20 @@ export async function action({ request, context }: Route.ActionArgs) {
 
     return redirect(`/?list=${encodeURIComponent(wishlistId)}#wishlist`);
   } catch (error) {
+    if (error instanceof WishNoLongerVisibleError) {
+      const unavailableAction = unavailableReservationAction(formData.get('intent'));
+      return data({ error: error.message, unavailableAction }, { status: 409 });
+    }
     if (error instanceof WishlistInputError) {
       const wishlistId = formData.get('wishlistId');
       const intent = formData.get('intent');
       if (typeof wishlistId === 'string') {
-        if (intent === 'add-item' && formData.get('enhancedAdd') !== 'true') {
+        if (intent === 'add-wish' && formData.get('enhancedAdd') !== 'true') {
           return { error: error.message, wishlistId, draft: submittedWishDraft(formData) };
         }
         const itemId = formData.get('itemId');
         if (
-          intent === 'edit-item' &&
+          intent === 'edit-wish' &&
           typeof itemId === 'string' &&
           formData.get('enhancedEdit') !== 'true'
         ) {

@@ -1,9 +1,11 @@
 import type { FamilyWishlist } from '../../lib/db/wishlists';
+import { DEFAULT_ADD_WISH_VISIBILITY } from '../../lib/wish-visibility';
 import type { Route } from '../../routes/+types/home';
 import { ProductDiagnostics } from '../product-diagnostics';
 import { AddWishForm } from '../add-wish-form';
 import { wishlistFormAction, ActionFields, DefaultAddWishSubmit } from './form-fields';
 import { ItemFields } from './item-fields';
+import { VisibilityField } from './visibility-field';
 
 function clearAddedWishForm(form: HTMLFormElement): void {
   let titleField: HTMLInputElement | null = null;
@@ -18,6 +20,10 @@ function clearAddedWishForm(form: HTMLFormElement): void {
 
   const priority = form.elements.namedItem('priority');
   if (priority instanceof HTMLSelectElement) priority.value = 'normal';
+  const visibility = form.elements.namedItem('visibility');
+  if (visibility instanceof HTMLSelectElement) visibility.value = DEFAULT_ADD_WISH_VISIBILITY;
+  const confirmation = form.elements.namedItem('confirmReveal');
+  if (confirmation instanceof HTMLInputElement) confirmation.checked = false;
 
   // Keep the existing dependency-free product helper in sync with the cleared form.
   for (const name of ['productUrl', 'imageUrl']) {
@@ -45,6 +51,10 @@ export function AddWishPanel({
     actionData && 'product' in actionData && actionData.wishlistId === wishlist.id
       ? actionData.product
       : undefined;
+  const draft =
+    actionData && 'draft' in actionData && actionData.wishlistId === wishlist.id
+      ? actionData.draft
+      : fetchedDraft;
   const fetchError =
     actionData && 'fetchError' in actionData && actionData.wishlistId === wishlist.id
       ? actionData.fetchError
@@ -110,15 +120,18 @@ export function AddWishPanel({
                 currency={currency}
                 recipientName={recipientName}
                 urlFirst
-                draft={
-                  actionData && 'draft' in actionData && actionData.wishlistId === wishlist.id
-                    ? actionData.draft
-                    : fetchedDraft
-                }
+                draft={draft}
                 urlAction={urlAction}
                 urlStatus={urlStatus}
               />
-              <button name="intent" value="add-item" className="button-primary">
+              {!wishlist.isOwn ? (
+                <VisibilityField
+                  id={`${addFormId}-visibility`}
+                  wishlist={wishlist}
+                  draft={draft?.visibility}
+                />
+              ) : null}
+              <button name="intent" value="add-wish" className="button-primary">
                 {isPending ? 'Adding…' : 'Add to the list'}
               </button>
             </fieldset>

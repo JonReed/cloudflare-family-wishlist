@@ -213,6 +213,8 @@ items
   id (UUID) PK
   wishlist_id FK
   created_by_member_id FK -> members
+  visibility: everyone | except-recipient | only-creator
+  restricted_wishlist_id FK, show_creator
   position, title, notes, product link, image link, price_amount_minor, price_currency, priority
        |
        | 1:0..1 (claims.item_id is the primary key)
@@ -227,6 +229,8 @@ claims
 family_settings
   id PK (always 1)
   currency (three-letter code, initially GBP)
+  visibility_editors (creator or family, initially creator)
+  show_new_creators (0 or 1, initially 1)
 
 family_invitations
   id (UUID) PK
@@ -285,7 +289,36 @@ creation time. The item expression index mirrors that exact rank expression and 
 order. The family-wide result may still perform a small outer sort to keep the viewer's list first
 and the remaining family names alphabetical.
 
-## Claim privacy by construction
+## Wish visibility and claim privacy
+
+The signed-in item join applies visibility before returning item fields, so an empty list remains
+available and its displayed count includes only the wishes the viewer sees. Only `everyone` items
+are eligible for public reads and guest actions, including through legacy links. Signed-in item and claim mutations
+enforce the same viewer rules. Family responses omit storage positions that could imply hidden
+rows. Creator names are joined only for wishes saved with `show_creator = 1`. Inserts copy
+`family_settings.show_new_creators` in the write. Existing rows default to zero, including inserts
+from a previous Worker. The picker uses a separate permission so names can stay hidden.
+
+Only authors can make their ideas private. For ideas added by someone other than the recipient,
+the organiser can allow other gift-givers with access to change the audience between family and
+everyone. The update checks the current policy, viewer, previous audience and currency together.
+Saving the organiser policy checks the previous choices and active organiser in one statement.
+It never rewrites existing wishes. Claims remain stored through audience changes.
+
+When a reservation action from an old tab fails, the guest and signed-in flows check whether
+the viewer can still see the wish. Hidden and removed wishes return the same message. JavaScript can use the action
+result to open a dialog over the already-rendered list. Dismissing it fetches the current list, and
+the conflict response never includes the inaccessible wish. Ordinary form posts render the current
+list with a warning.
+
+Migration `0018` copies items and claims before replacing the tables, dropping the old child
+table first to avoid cascading deletes. It preserves the audience of existing wishes. A constraint
+keeps exactly one wishlist reference per item. Only `everyone` rows use `wishlist_id`. Restricted
+rows use `restricted_wishlist_id`, which the previous Worker never joins. Authenticated reads
+use the indexed `COALESCE` expression and the audience predicate. The preceding Worker can still
+serve public wishes while an update rolls out. Leave the migrated schema in place during rollback.
+New add and edit forms use distinct action names so the old Worker rejects a submission it cannot
+interpret safely. Refresh forms left open across an update.
 
 The most important boundary is implemented twice in the wishlist service:
 
@@ -610,7 +643,7 @@ ignored `.wishlist-installation.json` or the build variable `WISHLIST_INSTALLATI
 configuration. The production script rejects a build for a different installation before running
 any remote migration. See [Installation settings](INSTALLATION_CONFIG.md).
 
-Before first login, setup checks the member schema, the family currency row and the deployed D1 UUID.
+Before first login, setup checks the member and wish schemas, the family settings row and the deployed D1 UUID.
 `setup:access-app` uses the wider `cf` API CLI to provision or verify an exact Worker destination and
 email-code policies. `setup:access` checks that boundary before applying sessions/sharing and
 installing all six runtime settings over Wrangler stdin. The scoped token is not written locally.
@@ -640,7 +673,7 @@ Only POST to the exact shared-list path bypasses Access; the Worker and action b
 forms and bounded bodies. Public pages use `Referrer-Policy: same-origin` so native forms send a valid
 Origin, while external links retain `noreferrer`. Shared HTML remains private/no-store and omits
 the authenticated client runtime. Its optional scripts handle the one-time footer notice, picture
-failures and expandable titles.
+failures, expandable titles and the reservation dialog.
 
 The sharing URL is the reservation identity. New guest claims store the active link's full canonical
 `token_hash` in `guest_token_hash` and copy its name into `share_link_name`. Both the original URL and

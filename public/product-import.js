@@ -136,7 +136,7 @@ function enhanceProductForms() {
         form.querySelector('[data-product-price]'),
         imageInput,
         form.querySelector('[data-product-image-remove]'),
-        ...form.querySelectorAll('button[value="add-item"]')
+        ...form.querySelectorAll('button[value="add-wish"]')
       ]) {
         if (!(control instanceof HTMLInputElement || control instanceof HTMLButtonElement))
           continue;
@@ -278,7 +278,7 @@ function enhanceProductForms() {
     });
     form.addEventListener('submit', (event) => {
       const submitter = event.submitter;
-      if (!(submitter instanceof HTMLButtonElement) || submitter.value !== 'add-item') return;
+      if (!(submitter instanceof HTMLButtonElement) || submitter.value !== 'add-wish') return;
 
       // The add response is authoritative from here. Do not let an earlier lookup
       // finish against a cleared form or leave duplicate feedback beside it.

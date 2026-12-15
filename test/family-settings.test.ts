@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { cloudflareContext, identityContext } from '../app/lib/context';
 import { parsePrice, priceDigits, priceInputValue } from '../app/lib/currency';
-import { getFamilyCurrency, setFamilyCurrency } from '../app/lib/db/family-settings';
+import {
+  getFamilyCurrency,
+  setFamilyCurrency,
+  setWishSettings
+} from '../app/lib/db/family-settings';
 import { ensureMemberForEmail } from '../app/lib/db/members';
 import { createWishlistShareLink, getSharedWishlist } from '../app/lib/db/shared-wishlists';
 import {
@@ -56,7 +60,9 @@ describe('household currency', () => {
   });
 
   afterEach(async () => {
-    await env.DB.prepare("UPDATE family_settings SET currency = 'GBP'").run();
+    await env.DB.prepare(
+      "UPDATE family_settings SET currency = 'GBP', visibility_editors = 'creator', show_new_creators = 1"
+    ).run();
   });
 
   it('shows the organiser a broad choice, saves the default and rejects invalid submissions', async () => {
@@ -87,6 +93,54 @@ describe('household currency', () => {
     });
     expect(duplicate).toMatchObject({ init: { status: 400 }, data: { settingsError: true } });
     expect(await getFamilyCurrency(env.DB)).toBe('GBP');
+  });
+
+  it('lets only the organiser save wish settings and rejects stale or ambiguous forms', async () => {
+    const initial = { visibilityEditors: 'creator', showNewCreators: 'show' };
+    const changed = { visibilityEditors: 'family', showNewCreators: 'hide' };
+    const admin = await ensureMemberForEmail(env.DB, organiser, organiser);
+    const relative = await inviteAndProvisionMember(env.DB, admin, 'relative@example.com');
+    const post = (email: string, edit?: (form: URLSearchParams) => void) => {
+      const args = routeArgs(email);
+      const body = new URLSearchParams({
+        intent: 'save-wish-settings',
+        ...changed,
+        previousEditors: 'creator',
+        previousNames: 'show'
+      });
+      edit?.(body);
+      return action({ ...args, request: new Request(args.url, { method: 'POST', body }) });
+    };
+    expect((await loader(routeArgs(organiser))).settings?.wishSettings).toEqual(initial);
+    expect((await loader(routeArgs(relative.email))).settings).toBeNull();
+    expect(await post(relative.email)).toMatchObject({ init: { status: 403 } });
+    await expect(
+      setWishSettings(env.DB, relative.id, 'family', 'hide', 'creator', 'show')
+    ).rejects.toThrow();
+    for (const field of [
+      'visibilityEditors',
+      'showNewCreators',
+      'previousEditors',
+      'previousNames',
+      'intent'
+    ]) {
+      expect(await post(organiser, (form) => form.append(field, 'family'))).toMatchObject({
+        init: { status: 400 }
+      });
+    }
+    expect(await post(organiser, (form) => form.set('visibilityEditors', 'all'))).toMatchObject({
+      init: { status: 400 }
+    });
+    expect(await post(organiser, (form) => form.delete('showNewCreators'))).toMatchObject({
+      init: { status: 400 }
+    });
+    expect(await post(organiser)).toEqual({ savedWishes: changed });
+    expect(await post(organiser, (form) => form.set('showNewCreators', 'show'))).toMatchObject({
+      init: { status: 400 }
+    });
+    expect(await getFamilyCurrency(env.DB)).toBe('GBP');
+    await setFamilyCurrency(env.DB, admin.id, 'EUR');
+    expect((await loader(routeArgs(organiser))).settings?.wishSettings).toEqual(changed);
   });
 
   it('round trips a price in every currency offered by the organiser form', async () => {
@@ -142,16 +196,16 @@ describe('household currency', () => {
     await createWishlistItem(env.DB, admin.id, admin.wishlistId, empty);
     const item = (await listFamilyWishlists(env.DB, admin.id))[0].items[0];
     await setFamilyCurrency(env.DB, admin.id, 'EUR');
-    await updateWishlistItem(env.DB, item.id, { ...wish, priceCurrency: 'EUR' });
+    await updateWishlistItem(env.DB, admin.id, item.id, { ...wish, priceCurrency: 'EUR' });
     await expect(
-      updateWishlistItem(env.DB, item.id, { ...empty, title: 'Earlier edit' })
+      updateWishlistItem(env.DB, admin.id, item.id, { ...empty, title: 'Earlier edit' })
     ).rejects.toThrow('changed');
     expect((await listFamilyWishlists(env.DB, admin.id))[0].items[0]).toMatchObject({
       title: 'Book',
       priceAmountMinor: 1250,
       priceCurrency: 'EUR'
     });
-    await updateWishlistItem(env.DB, item.id, { ...empty, priceCurrency: 'EUR' });
+    await updateWishlistItem(env.DB, admin.id, item.id, { ...empty, priceCurrency: 'EUR' });
     expect((await listFamilyWishlists(env.DB, admin.id))[0].items[0].priceCurrency).toBeNull();
   });
 
@@ -170,9 +224,9 @@ describe('household currency', () => {
       createWishlistItem(env.DB, sam.id, sam.wishlistId, { ...wish, priceCurrency: 'JPY' })
     ).rejects.toThrow('JPY');
     await expect(
-      updateWishlistItem(env.DB, original.id, { ...wish, priceCurrency: 'JPY' })
+      updateWishlistItem(env.DB, sam.id, original.id, { ...wish, priceCurrency: 'JPY' })
     ).rejects.toThrow('currency');
-    await updateWishlistItem(env.DB, original.id, {
+    await updateWishlistItem(env.DB, sam.id, original.id, {
       ...wish,
       priceCurrency: 'GBP',
       title: 'Old book'
@@ -197,7 +251,7 @@ describe('household currency', () => {
         expect.objectContaining({ title: 'Book', priceAmountMinor: 1800, priceCurrency: 'JPY' })
       ])
     );
-    await updateWishlistItem(env.DB, original.id, { ...wish, price: '' });
+    await updateWishlistItem(env.DB, sam.id, original.id, { ...wish, price: '' });
     expect(
       (await getSharedWishlist(env.DB, token))?.items.find((i) => i.id === original.id)
     ).toMatchObject({
@@ -205,7 +259,7 @@ describe('household currency', () => {
       priceCurrency: null
     });
     await setFamilyCurrency(env.DB, admin.id, 'KWD');
-    await updateWishlistItem(env.DB, original.id, {
+    await updateWishlistItem(env.DB, sam.id, original.id, {
       ...wish,
       price: '4,025',
       priceCurrency: 'KWD'

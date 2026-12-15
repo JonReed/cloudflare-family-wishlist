@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ItemFields } from '../app/components/wishlist/item-fields';
 import { WishlistItemRow } from '../app/components/wishlist/item-row';
+import { VisibilityField } from '../app/components/wishlist/visibility-field';
 import { productFormDraft, submittedWishDraft } from '../app/lib/wishlist-form-draft';
 import type { FamilyWishlist, WishlistItem } from '../app/lib/db/wishlists';
 
@@ -16,7 +17,7 @@ const ownItem: WishlistItem = {
   priceAmountMinor: null,
   priceCurrency: null,
   priority: 'normal',
-  position: 0,
+  visibility: 'everyone',
   claimVisibility: 'hidden'
 };
 
@@ -116,7 +117,7 @@ describe('extracted wishlist components', () => {
     expect(html).not.toContain('wish-row-bought');
     expect(html).not.toContain('wish-gift-label');
     expect(html).not.toContain('class="priority');
-    expect(html).toContain('value="edit-item"');
+    expect(html).toContain('value="edit-wish"');
     expect(html).toContain('Yes, remove this wish');
     expect(html).toContain('method="post"');
   });
@@ -140,6 +141,113 @@ describe('extracted wishlist components', () => {
       '<span class="priority priority-low">Nice to have</span>'
     );
   });
+
+  it('labels restricted wishes beside the title and credits other contributors separately', () => {
+    const item = {
+      ...ownItem,
+      visibilityControl: 'creator' as const,
+      addedBy: { displayName: 'Alex', isViewer: true, isWishlistOwner: false }
+    };
+    const everyone = rowHtml(item, false);
+    expect(everyone).not.toContain('class="wish-audience"');
+    expect(everyone).toContain('<p class="wish-attribution">Added by you</p>');
+    expect(everyone).toContain('>Only you</option>');
+
+    const privateWish = rowHtml({ ...item, visibility: 'only-creator' }, false);
+    expect(privateWish).toMatch(
+      /class="wish-heading">.*<span class="wish-audience">.*aria-hidden="true".*<span>Only you<\/span><\/span><\/div>/
+    );
+    expect(privateWish).toContain('<p class="wish-attribution">Added by you</p>');
+
+    const surprise = rowHtml(
+      {
+        ...item,
+        visibility: 'except-recipient',
+        visibilityControl: 'family',
+        addedBy: { ...item.addedBy, isViewer: false }
+      },
+      false
+    );
+    expect(surprise).toMatch(
+      /class="wish-heading">.*<span class="wish-audience">.*aria-hidden="true".*<span>Hidden from Sam<\/span><\/span><\/div>/
+    );
+    expect(surprise).toContain('<p class="wish-attribution">Added by Alex</p>');
+    expect(surprise).toContain('>Family except Sam</option>');
+    expect(surprise).toContain('>Everyone</option>');
+    expect(surprise).toMatch(/<option value="only-creator" disabled=""[^>]*>Only Alex<\/option>/);
+    expect(surprise).toContain('aria-describedby="edit-wish-1-visibility-guidance"');
+    expect(surprise).toContain(
+      '<p>Only Alex can make this wish private.</p><p><strong>Everyone</strong> includes Sam and anyone with a shared link.</p>'
+    );
+
+    const recipientView = rowHtml({ ...item, addedBy: { ...item.addedBy, isViewer: false } }, true);
+    expect(recipientView).not.toContain('name="visibility"');
+    expect(recipientView).toContain('<p class="wish-attribution">Added by Alex</p>');
+
+    const wishlistOwnerWish = {
+      ...ownItem,
+      addedBy: { displayName: 'Sam', isViewer: false, isWishlistOwner: true }
+    };
+    const otherList = rowHtml(wishlistOwnerWish, false);
+    expect(otherList).toContain('<p class="wish-attribution">Added by Sam</p>');
+    expect(otherList).not.toContain('name="visibility"');
+    const ownList = rowHtml({
+      ...wishlistOwnerWish,
+      addedBy: { ...wishlistOwnerWish.addedBy, isViewer: true }
+    });
+    expect(ownList).not.toContain('class="wish-attribution"');
+  });
+
+  it('keeps the native visibility picker and confirmations in order before saving', () => {
+    const html = rowHtml(
+      {
+        ...ownItem,
+        visibility: 'except-recipient',
+        visibilityControl: 'creator' as const,
+        addedBy: { displayName: 'Alex', isViewer: true, isWishlistOwner: false }
+      },
+      false
+    );
+
+    expect(html).toContain('<label for="edit-wish-1-visibility" class="form-label">Visible to');
+    expect(html).toContain(
+      '<select id="edit-wish-1-visibility" name="visibility" aria-describedby="edit-wish-1-visibility-guidance">'
+    );
+    expect(html).toContain(
+      '<p><strong>Everyone</strong> includes Sam and anyone with a shared link.</p>'
+    );
+    expect(html).toContain('value="except-recipient" selected="">Family except Sam</option>');
+    expect(html).toContain('value="only-creator" data-visibility-notice="restrict"');
+    expect(html).not.toContain('can make this wish private.');
+    expect(html).toContain('value="everyone" data-visibility-notice="reveal">Everyone</option>');
+    expect(html.indexOf('name="visibility"')).toBeLessThan(html.indexOf('name="confirmReveal"'));
+    expect(html.indexOf('name="confirmRestriction"')).toBeLessThan(html.indexOf('Save changes'));
+  });
+
+  it.each([undefined, 'only-creator'] as const)(
+    'puts Family except Sam first and preserves a draft audience of %s',
+    (draft) => {
+      const html = renderToStaticMarkup(
+        <VisibilityField
+          id="add-list-visibility"
+          wishlist={{
+            id: 'list-1',
+            owner: { id: 'member-1', displayName: 'Sam' },
+            isOwn: false,
+            items: []
+          }}
+          draft={draft}
+        />
+      );
+
+      expect(html.match(/<option value="[^"]+"/g)).toEqual([
+        '<option value="except-recipient"',
+        '<option value="only-creator"',
+        '<option value="everyone"'
+      ]);
+      expect(html).toContain(`value="${draft ?? 'except-recipient'}" selected=""`);
+    }
+  );
 
   it('offers assignment only for a visible guest reservation with eligible buyers', () => {
     const guestItem: WishlistItem = {

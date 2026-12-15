@@ -86,6 +86,8 @@ describe('family member administration', () => {
     if (!invitedList) throw new Error('Invitation should create a wishlist');
     await createWishlistItem(env.DB, admin.id, invitedList.id, {
       title: 'A warm scarf',
+      visibility: 'everyone',
+      confirmReveal: 'yes',
       notes: '',
       productUrl: '',
       imageUrl: '',
@@ -353,6 +355,8 @@ describe('family member administration', () => {
       if (!before) throw new Error('Expected invited member and wishlist');
       await createWishlistItem(env.DB, admin.id, before.wishlist_id, {
         title: 'A warm scarf',
+        visibility: 'everyone',
+        confirmReveal: 'yes',
         notes: '',
         productUrl: '',
         imageUrl: '',

@@ -43,7 +43,7 @@ members use separate identities and remain signed in.
 “Wishlist owner” and “gift-giver” describe the viewer's relationship to a particular list:
 
 - the owner can view and edit their own wishes but cannot see claim state in the signed-in family view;
-- any other admitted member can view and edit those wishes and coordinate claims;
+- admitted members can edit the wishes they can see, and gift-givers can coordinate claims on those wishes;
 - the organiser manages family admission from **Manage**; all members can manage sharing links there;
   it does not give different access to wishlist editing or gift coordination.
 
@@ -70,7 +70,8 @@ Gravatar appears there and beside their wishlist heading; initials stand in when
 available. Profile explains how to create or change a photo on Gravatar with their sign-in email.
 Photos are optional and do not affect sign-in or editing. Public viewing links do not show avatars.
 
-Any member can choose any family member's list and add, edit or remove an item. An item can contain:
+Any member can choose any family member's list and add wishes. Members can edit or remove the
+wishes they can see. An item can contain:
 
 - a short name;
 - optional notes;
@@ -91,6 +92,28 @@ Existing prices keep their currency on edits and shared lists. Clearing a price 
 its currency, so the next price uses the current family setting. There is no currency conversion.
 If the setting changes while a priced draft is open, ask the member to check the price again.
 
+By default, new wishes show who added them to signed-in family members who can see the wish.
+The organiser can hide these names for future wishes in **Manage → Family settings**.
+Changing the setting leaves existing labels alone. Wishes created before this feature have no label. Your contributions read **Added by you**. On your own list,
+only wishes added by someone else show attribution. Shared links omit attribution.
+
+### Keep a gift idea private
+
+On someone else's list, **Visible to** defaults to **Family except [name]** so the signed-in family
+can coordinate the idea while keeping it from the recipient. Choose **Only you** to keep it to
+yourself. **Everyone** includes the recipient and makes the wish visible on any sharing links for
+that list.
+Wishes added to your own list and wishes from before this feature start visible to everyone.
+
+By default, only the person who added an idea can change who sees it. In **Family settings**, the
+organiser can allow other gift-givers to switch between **Family except [name]** and **Everyone**
+on visible ideas added by someone other than the recipient. The policy applies to existing ideas
+without changing their audience. Only the author can choose **Only you**. The picker never offers
+a choice that hides the wish from its editor. Confirm a change that reveals the wish to the
+recipient or reduces its audience.
+Narrowing the audience keeps reservations and purchases. Buyers who lose access cannot see or
+manage their reservation, including from a shared link, until they regain access.
+
 ### Save something while browsing
 
 The top-level **Add from anywhere** setup page provides three routes back to Family Wishlist. On
@@ -109,6 +132,8 @@ does not need a hard-coded hostname.
 
 Adding to several lists creates an independent wish on each list. The operation is all-or-nothing: a
 stale or missing list must not leave only some of the selected lists updated.
+Copies start private on other people's lists and visible to everyone on your own. Change each
+copy's visibility from the saved wish.
 
 ### Coordinate a gift
 
@@ -130,8 +155,9 @@ viewing link for relatives or friends outside the private family space. **Share 
 wishlist heading opens this same form with that list selected. There is one creation and management
 surface for all links, including existing single-list links.
 
-The public page opens without Cloudflare login and shows the selected people's current wishes,
-notes, prices, product links and pictures, including empty lists. It never includes unselected lists,
+The public page opens without Cloudflare login and shows the selected people's wishes set to
+**Everyone**, with their notes, prices, product links and pictures. It also shows empty selected
+lists. It never includes unselected lists,
 claimant identities, other people's purchase state, sign-in emails, photos or the link's private name. Adding a new family
 member does not add their list to an existing link. Changes to selected wishes appear automatically.
 Product pictures load directly from their public HTTPS addresses on both private and shared lists,
@@ -184,8 +210,8 @@ Do not add advertising or analytics tracking without revisiting the notice and a
 1. One deployment represents one trusted family group.
 2. One authenticated email maps to one member.
 3. One member owns exactly one wishlist.
-4. Every admitted member can view and edit every enabled family member's wishlist. Disabled owners'
-   retained lists cannot be viewed, edited or newly shared, including through existing viewing links.
+4. Every admitted member can open every enabled family member’s wishlist. Wish visibility controls
+   which wishes they can see or act on. Disabled owners’ retained lists are unavailable.
 5. The signed-in family view never sends an owner claim or purchase information for their own items. Anonymous shared views intentionally reveal reservation availability to anyone with the link.
 6. An item can have at most one active claim.
 7. Core wishlist and claim actions work without browser JavaScript.

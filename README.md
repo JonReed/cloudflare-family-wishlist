@@ -87,6 +87,11 @@ The family organiser can prepare someone's wishlist before they first sign in, s
 and share a personal invitation through the family's preferred private channel. Top wishes rise to
 the beginning of a list. Optional notes, pictures and rough prices make choosing easier.
 
+On someone else’s list, gift ideas start hidden from the recipient and anyone with a sharing link.
+Pick **Only you** for a private idea or **Everyone** to share it with the recipient too.
+By default, only the person who added an idea can change who sees it. The organiser can let other
+gift-givers change this too and choose whether new wishes show who added them.
+
 The organiser can choose a currency for new prices under **Manage → Family settings**. The default
 is British pounds (GBP). Existing prices keep their original currency, including on shared lists.
 
@@ -237,6 +242,9 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the phased implementation plan.
 This project is MIT licensed, intentionally fork-friendly and guided by a focused maintainer-led
 roadmap. Issues and ideas are welcome, and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to shape a
 proposal for the best fit.
+
+Thanks to [@b1g0af](https://github.com/b1g0af) for proposing and contributing
+[gift idea visibility and reservation safeguards](https://github.com/JonReed/cloudflare-family-wishlist/pull/2).
 
 Development tooling was supported by Furls Digital Ltd. See
 [project stewardship and support](docs/STEWARDSHIP.md) for the precise relationship, development

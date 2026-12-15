@@ -311,9 +311,13 @@ invitation** to share the address privately with them. The app does not send an 
 
 ### 24. Add a wish to their list
 
-Choose the invited person's list and add a test wish before they sign in.
+1. Open the invited person’s list before they sign in.
+2. Enter a harmless test wish so you can both check it later.
+3. Set **Visible to** to **Everyone**. The default would hide it from them.
+4. Tick the box confirming that the recipient and anyone with a sharing link can see the wish.
+5. Choose **Add to the list**.
 
-**Done when:** the wish appears on their list.
+**Done when** the test wish appears without a **Hidden from** or **Only you** label.
 
 ### 25. Have that person sign in
 

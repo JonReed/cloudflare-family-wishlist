@@ -31,7 +31,13 @@ import {
   type FamilyPerson
 } from '../lib/db/family-members';
 import { ensureMemberForEmail } from '../lib/db/members';
-import { currencyOptions, getFamilyCurrency, setFamilyCurrency } from '../lib/db/family-settings';
+import {
+  currencyOptions,
+  getFamilyCurrency,
+  setFamilyCurrency,
+  getWishSettings,
+  setWishSettings
+} from '../lib/db/family-settings';
 import {
   ensurePublicSharingAccess,
   PublicSharingAccessError
@@ -72,7 +78,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const requestedWishlistId = url.searchParams.get('list');
   return {
     member,
-    settings: isOrganiser ? { currency: await getFamilyCurrency(env.DB), currencyOptions } : null,
+    settings: isOrganiser
+      ? {
+          currency: await getFamilyCurrency(env.DB),
+          currencyOptions,
+          wishSettings: await getWishSettings(env.DB)
+        }
+      : null,
     people: isOrganiser ? await listFamilyPeople(env.DB) : [],
     shareableWishlists,
     shareLinks: (await listActiveShareLinks(env.DB, member.id)).map(({ token, ...link }) => ({
@@ -153,28 +165,47 @@ export async function action({ request, context }: Route.ActionArgs) {
     }
   }
 
-  if (intent === 'save-family-settings') {
+  if (intent === 'save-family-settings' || intent === 'save-wish-settings') {
+    const settingsError = intent === 'save-wish-settings' ? ('wishes' as const) : true;
     if (request.method !== 'POST') {
       return new Response(null, { status: 405, headers: { Allow: 'POST' } });
     }
     if (member.role !== 'admin') {
       return data(
-        { error: 'Only the family organiser can change the currency.', settingsError: true },
+        { error: 'Only the family organiser can change family settings.', settingsError },
         { status: 403 }
       );
     }
     try {
+      if (formData.getAll('intent').length !== 1) {
+        throw new FamilyMemberInputError('Refresh the page and try saving again.');
+      }
+      if (intent === 'save-wish-settings') {
+        const choice = (key: string) => {
+          const values = formData.getAll(key);
+          return values.length === 1 ? values[0] : null;
+        };
+        const savedWishes = await setWishSettings(
+          env.DB,
+          member.id,
+          choice('visibilityEditors'),
+          choice('showNewCreators'),
+          choice('previousEditors'),
+          choice('previousNames')
+        );
+        return { savedWishes };
+      }
       const choices = formData.getAll('currency');
       const savedCurrency = await setFamilyCurrency(
         env.DB,
         member.id,
-        choices.length === 1 && formData.getAll('intent').length === 1 ? choices[0] : null
+        choices.length === 1 ? choices[0] : null
       );
       return { savedCurrency };
     } catch (error) {
       if (error instanceof FamilyMemberInputError || error instanceof FamilyAdminRequiredError) {
         return data(
-          { error: error.message, settingsError: true },
+          { error: error.message, settingsError },
           { status: error instanceof FamilyAdminRequiredError ? 403 : 400 }
         );
       }
@@ -586,8 +617,17 @@ export default function Family({ loaderData, actionData }: Route.ComponentProps)
           {loaderData.settings ? (
             <FamilySettings
               {...loaderData.settings}
+              wishResult={
+                actionData &&
+                (('settingsError' in actionData && actionData.settingsError === 'wishes') ||
+                  'savedWishes' in actionData)
+                  ? actionData
+                  : undefined
+              }
               serverResult={
-                actionData && ('settingsError' in actionData || 'savedCurrency' in actionData)
+                actionData &&
+                (('settingsError' in actionData && actionData.settingsError !== 'wishes') ||
+                  'savedCurrency' in actionData)
                   ? actionData
                   : undefined
               }

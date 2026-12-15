@@ -1,7 +1,7 @@
 // Browsers use the first submit button for Enter, even when a secondary lookup appears first visually.
 export function DefaultAddWishSubmit({ disabled = false }: { disabled?: boolean }) {
   return (
-    <button type="submit" name="intent" value="add-item" hidden disabled={disabled}>
+    <button type="submit" name="intent" value="add-wish" hidden disabled={disabled}>
       Add wish
     </button>
   );

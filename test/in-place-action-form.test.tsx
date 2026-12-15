@@ -11,7 +11,12 @@ describe('in-place action form', () => {
         path: '/',
         Component() {
           return (
-            <InPlaceActionForm actionKey="claim:item-1" method="post" action="/?index">
+            <InPlaceActionForm
+              actionKey="claim:item-1"
+              method="post"
+              action="/?index"
+              showUnavailableDialog
+            >
               <input type="hidden" name="itemId" value="item-1" />
               <button name="intent" value="claim-item">
                 I’ll get this
@@ -31,5 +36,10 @@ describe('in-place action form', () => {
     expect(html).toContain('name="intent"');
     expect(html).toContain('value="claim-item"');
     expect(html).toContain('I’ll get this');
+    expect(html).toMatch(/<\/form><dialog[^>]*data-unavailable-gift-dialog/);
+    expect(html).toContain(
+      'We couldn’t <span data-unavailable-action="true"></span> because it’s no longer visible to you.'
+    );
+    expect(html).toContain('Refresh wishlist');
   });
 });

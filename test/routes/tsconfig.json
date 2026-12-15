@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.cloudflare.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/vitest-plugin/types", "vite/client"]
+  },
+  "include": [
+    "./**/*.ts",
+    "../family-fixtures.ts",
+    "../../.react-router/types/**/*",
+    "../../app/**/*",
+    "../../public/**/*.d.ts",
+    "../../workers/**/*",
+    "../../worker-configuration.d.ts"
+  ]
+}

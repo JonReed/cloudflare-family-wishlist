@@ -22,7 +22,7 @@ describe('edit wish form', () => {
                 <>
                   <input type="hidden" name="wishlistId" value="list-1" />
                   <input type="hidden" name="itemId" value="item-1" />
-                  <button name="intent" value="edit-item">
+                  <button name="intent" value="edit-wish">
                     {isPending ? 'Saving…' : 'Save changes'}
                   </button>
                 </>
@@ -40,7 +40,7 @@ describe('edit wish form', () => {
     expect(html).toContain('method="post"');
     expect(html).toContain('name="enhancedEdit" value="false"');
     expect(html).toContain('name="itemId" value="item-1"');
-    expect(html).toContain('value="edit-item"');
+    expect(html).toContain('value="edit-wish"');
     expect(html).toContain('Save changes');
     expect(html).not.toContain('Saving…');
     expect(html).not.toContain('aria-busy="true"');
