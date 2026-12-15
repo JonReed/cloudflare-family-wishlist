@@ -20,17 +20,13 @@ export function VisibilityField({
   draft?: WishVisibility;
 }) {
   const recipient = wishlist.owner.displayName;
-  const availableChoices: readonly WishVisibility[] =
-    !item || item.addedBy?.isViewer
-      ? visibilityChoices
-      : visibilityChoices.filter((visibility) => visibility !== 'only-creator');
-  const selected = draft ?? item?.visibility ?? DEFAULT_ADD_WISH_VISIBILITY;
-  const defaultVisibility = availableChoices.includes(selected)
-    ? selected
-    : (item?.visibility ?? DEFAULT_ADD_WISH_VISIBILITY);
+  const addedBy = item?.addedBy;
+  const otherCreator = addedBy && !addedBy.isViewer ? addedBy.displayName : undefined;
+  const draftVisibility = otherCreator && draft === 'only-creator' ? undefined : draft;
   const sharingHintId = `${id}-sharing-hint`;
+  const privateHintId = `${id}-private-hint`;
   const labels: Record<WishVisibility, string> = {
-    'only-creator': 'Only you',
+    'only-creator': otherCreator ? `Only ${otherCreator}` : 'Only you',
     'except-recipient': `Family except ${recipient}`,
     everyone: 'Everyone'
   };
@@ -45,13 +41,14 @@ export function VisibilityField({
           <select
             id={id}
             name="visibility"
-            aria-describedby={sharingHintId}
-            defaultValue={defaultVisibility}
+            aria-describedby={otherCreator ? `${privateHintId} ${sharingHintId}` : sharingHintId}
+            defaultValue={draftVisibility ?? item?.visibility ?? DEFAULT_ADD_WISH_VISIBILITY}
           >
-            {availableChoices.map((visibility) => (
+            {visibilityChoices.map((visibility) => (
               <option
                 key={visibility}
                 value={visibility}
+                disabled={!!otherCreator && visibility === 'only-creator'}
                 data-visibility-notice={visibilityNotice(item?.visibility, visibility) ?? undefined}
               >
                 {labels[visibility]}
@@ -61,6 +58,11 @@ export function VisibilityField({
           <Icon name="chevron" />
         </div>
       </div>
+      {otherCreator ? (
+        <p id={privateHintId} className="wish-visibility-hint">
+          <em>Only the person who added this wish can make it private.</em>
+        </p>
+      ) : null}
       <p id={sharingHintId} className="wish-visibility-hint">
         Only wishes set to <strong>Everyone</strong> appear on sharing links.
       </p>

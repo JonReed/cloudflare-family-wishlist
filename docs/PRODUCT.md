@@ -96,7 +96,7 @@ Wishes added to your own list and wishes from before this feature start visible 
 
 For a wish added to someone else’s list, its creator can select **Only you**. Other family
 members who can see the wish can choose **Family except [name]** or **Everyone** while editing
-another person’s list. The visibility picker is available on other people’s lists. Confirm a
+another person’s list. They see **Only [creator’s name]** as a disabled option with an explanation. The visibility picker is available on other people’s lists. Confirm a
 change that reveals the wish to the recipient or reduces its audience.
 Narrowing the audience keeps reservations and purchases. Buyers who lose access cannot see or
 manage their reservation, including from a shared link, until they regain access.

@@ -33,7 +33,8 @@ When you add a gift idea to someone else’s list, look for **Visible to** above
 Saved wishes with a restricted audience show **Only you** or **Hidden from [name]** beside the title.
 
 On another person’s list, you can choose **Only you** for ideas you added. For ideas added by
-someone else, choose **Family except [name]** or **Everyone**. The picker is available on other
+someone else, choose **Family except [name]** or **Everyone**. The picker shows
+**Only [creator’s name]** as an unavailable choice and explains why. The picker is available on other
 people’s lists. If a buyer loses access, their reservation or purchase stays recorded. They can manage it
 again once they can see the wish.
 
