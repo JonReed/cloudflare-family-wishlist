@@ -94,9 +94,10 @@ yourself. **Everyone** includes the recipient and makes the wish visible on any 
 that list.
 Wishes added to your own list and wishes from before this feature start visible to everyone.
 
-Any signed-in family member who can see a wish added for someone else can change its visibility.
-**Only you** always refers to the person who originally added it. Other editors see that person's
-name in the choice. Confirm a change that reveals the wish to the recipient or reduces its audience.
+For a wish added to someone else’s list, its creator can select **Only you**. Other family
+members who can see the wish can choose **Family except [name]** or **Everyone** while editing
+another person’s list. The visibility picker is available on other people’s lists. Confirm a
+change that reveals the wish to the recipient or reduces its audience.
 Narrowing the audience keeps reservations and purchases. Buyers who lose access cannot see or
 manage their reservation, including from a shared link, until they regain access.
 

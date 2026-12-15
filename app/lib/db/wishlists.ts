@@ -522,7 +522,12 @@ export async function updateWishlistItem(
          INNER JOIN members AS owners ON owners.id = wishlists.owner_member_id
          WHERE wishlists.id = items.wishlist_id AND owners.disabled_at IS NULL
            AND ${visibleWish('?9')}
-           AND (?10 IS NULL OR ?10 = 'everyone' OR owners.id <> items.created_by_member_id)
+           AND (
+             ?10 IS NULL OR (
+               owners.id NOT IN (?9, items.created_by_member_id)
+               AND (?10 <> 'only-creator' OR items.created_by_member_id = ?9)
+             )
+           )
        )`
     )
     .bind(

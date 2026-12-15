@@ -277,9 +277,9 @@ and the remaining family names alphabetical.
 The signed-in item join applies visibility before returning item fields, so an empty list remains
 available and its displayed count includes only the wishes the viewer sees. Only `everyone` items
 are eligible for public reads and guest actions, including through legacy links. Signed-in item and claim mutations
-enforce the same viewer rules. Visibility changes match the
-previous value in the write so a stale edit cannot skip a confirmation or reverse a more recent
-visibility choice. Claims remain stored through these changes. When a reservation action from an
+enforce the same viewer rules. An editor can change the audience only on someone else’s list,
+and only the author can make a wish private. The write matches the previous audience so a stale
+edit cannot skip a confirmation or reverse a more recent visibility choice. Claims remain stored through these changes. When a reservation action from an
 old tab fails, the guest and signed-in flows check whether the viewer can still see the wish. An
 inaccessible wish gets the same message whether hidden or removed. JavaScript can use the action
 result to open a dialog over the already-rendered list. Dismissing it fetches the current list, and

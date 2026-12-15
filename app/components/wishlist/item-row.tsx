@@ -147,16 +147,6 @@ export function WishlistItemRow({
                   action={wishlistFormAction(wishlist.id)}
                   className="edit-form"
                   onSubmissionError={onEditError}
-                  onSubmit={(event) => {
-                    const visibility = new FormData(event.currentTarget).get('visibility');
-                    if (
-                      item.addedBy &&
-                      ((visibility === 'only-creator' && !item.addedBy.isViewer) ||
-                        (visibility === 'except-recipient' && wishlist.isOwn))
-                    ) {
-                      onRemovalStart(item.id);
-                    }
-                  }}
                   onSuccess={(form) => {
                     close();
                     handleEditSuccess(form);
@@ -175,7 +165,7 @@ export function WishlistItemRow({
                             formId={formId}
                             recipientName={recipientName}
                           />
-                          {item.addedBy ? (
+                          {!wishlist.isOwn && item.addedBy ? (
                             <VisibilityField
                               key={item.visibility}
                               id={`${formId}-visibility`}

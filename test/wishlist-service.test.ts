@@ -234,10 +234,23 @@ describe('wishlist service', () => {
     expect(recipientItem).not.toHaveProperty('claim');
 
     const restrict = { ...gift, previousVisibility: 'everyone', visibility: 'only-creator' };
-    await expect(updateWishlistItem(env.DB, recipient.id, item.id, restrict)).rejects.toThrow(
+    await expect(updateWishlistItem(env.DB, creator.id, item.id, restrict)).rejects.toThrow(
       'confirm'
     );
-    await updateWishlistItem(env.DB, recipient.id, item.id, {
+    await expect(
+      updateWishlistItem(env.DB, relative.id, item.id, { ...restrict, confirmRestriction: 'yes' })
+    ).rejects.toThrow('couldn’t save');
+    await expect(
+      updateWishlistItem(env.DB, recipient.id, item.id, {
+        ...restrict,
+        visibility: 'except-recipient',
+        confirmRestriction: 'yes'
+      })
+    ).rejects.toThrow('couldn’t save');
+    expect((await read(relative.id))?.items[0]?.visibility).toBe('everyone');
+    expect((await read(recipient.id))?.items[0]?.visibility).toBe('everyone');
+
+    await updateWishlistItem(env.DB, creator.id, item.id, {
       ...restrict,
       confirmRestriction: 'yes'
     });
@@ -294,7 +307,6 @@ describe('wishlist service', () => {
   it('hides restricted items and protects guest reservations on both kinds of links', async () => {
     const creator = await createMember('creator@example.com');
     const recipient = await createMember('recipient@example.com');
-    const relative = await createMember('relative@example.com');
     const guestLink = await createWishlistShareLink(
       env.DB,
       creator.id,
@@ -319,7 +331,7 @@ describe('wishlist service', () => {
     if (!item) throw new Error('Expected shared gift');
     await changeGuestClaim(env.DB, guestLink, item.id, 'claim');
     await changeGuestClaim(env.DB, guestLink, item.id, 'bought');
-    await updateWishlistItem(env.DB, relative.id, item.id, {
+    await updateWishlistItem(env.DB, creator.id, item.id, {
       ...gift,
       visibility: 'only-creator',
       previousVisibility: 'everyone',

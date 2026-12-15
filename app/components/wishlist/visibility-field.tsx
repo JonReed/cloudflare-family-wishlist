@@ -19,11 +19,18 @@ export function VisibilityField({
   item?: WishlistItem;
   draft?: WishVisibility;
 }) {
-  const recipient = wishlist.isOwn ? 'you' : wishlist.owner.displayName;
-  const addedBy = item?.addedBy;
+  const recipient = wishlist.owner.displayName;
+  const availableChoices: readonly WishVisibility[] =
+    !item || item.addedBy?.isViewer
+      ? visibilityChoices
+      : visibilityChoices.filter((visibility) => visibility !== 'only-creator');
+  const selected = draft ?? item?.visibility ?? DEFAULT_ADD_WISH_VISIBILITY;
+  const defaultVisibility = availableChoices.includes(selected)
+    ? selected
+    : (item?.visibility ?? DEFAULT_ADD_WISH_VISIBILITY);
   const sharingHintId = `${id}-sharing-hint`;
   const labels: Record<WishVisibility, string> = {
-    'only-creator': addedBy && !addedBy.isViewer ? `Only ${addedBy.displayName}` : 'Only you',
+    'only-creator': 'Only you',
     'except-recipient': `Family except ${recipient}`,
     everyone: 'Everyone'
   };
@@ -39,9 +46,9 @@ export function VisibilityField({
             id={id}
             name="visibility"
             aria-describedby={sharingHintId}
-            defaultValue={draft ?? item?.visibility ?? DEFAULT_ADD_WISH_VISIBILITY}
+            defaultValue={defaultVisibility}
           >
-            {visibilityChoices.map((visibility) => (
+            {availableChoices.map((visibility) => (
               <option
                 key={visibility}
                 value={visibility}

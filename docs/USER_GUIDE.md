@@ -32,9 +32,10 @@ When you add a gift idea to someone else’s list, look for **Visible to** above
 
 Saved wishes with a restricted audience show **Only you** or **Hidden from [name]** beside the title.
 
-Any family member who can see an idea added for someone else can edit its visibility. Choosing
-**Only [name]** keeps the idea visible to the person who added it. If a buyer loses access, they
-lose the ability to manage the reservation, but their reservation or purchase stays recorded.
+On another person’s list, you can choose **Only you** for ideas you added. For ideas added by
+someone else, choose **Family except [name]** or **Everyone**. The picker is available on other
+people’s lists. If a buyer loses access, their reservation or purchase stays recorded. They can manage it
+again once they can see the wish.
 
 Long wish names show two lines to keep the list compact. Choose **Show full title** to read the rest,
 then **Show less** to fold it away. This works on shared lists too. Without JavaScript, names appear

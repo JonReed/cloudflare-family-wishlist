@@ -157,7 +157,13 @@ describe('extracted wishlist components', () => {
       /class="wish-heading">.*<span class="wish-audience">.*aria-hidden="true".*<span>Hidden from Sam<\/span><\/span><\/div>/
     );
     expect(surprise).toContain('<p class="wish-attribution">Added by Alex</p>');
-    expect(surprise).toContain('>Only Alex</option>');
+    expect(surprise).toContain('>Family except Sam</option>');
+    expect(surprise).toContain('>Everyone</option>');
+    expect(surprise).not.toContain('value="only-creator"');
+    expect(surprise).not.toContain('Only Alex');
+
+    const recipientView = rowHtml({ ...item, addedBy: { ...item.addedBy, isViewer: false } }, true);
+    expect(recipientView).not.toContain('name="visibility"');
   });
 
   it('keeps the native visibility picker and confirmations in order before saving', () => {
