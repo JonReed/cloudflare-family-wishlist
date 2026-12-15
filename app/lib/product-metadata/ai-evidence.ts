@@ -237,7 +237,7 @@ export async function preparePageEvidenceForAi(
   const priceIndexes = new Set<number>();
 
   for (const [index, line] of contentLines.entries()) {
-    if (/(?:£|GBP\b|\bprice\b|\bnow\b|\bwas\b)\s*\d|\d[\d,.]*\s*(?:GBP\b)/i.test(line)) {
+    if (/(?:\p{Sc}|\b[A-Z]{3}|\bprice\b)\s*\d|\d\s*(?:\p{Sc}|[A-Z]{3}\b)/iu.test(line)) {
       priceIndexes.add(Math.max(0, index - 1));
       priceIndexes.add(index);
       priceIndexes.add(Math.min(contentLines.length - 1, index + 1));

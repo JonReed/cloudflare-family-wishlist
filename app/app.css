@@ -1572,6 +1572,7 @@ html.has-action-dialog {
 .form-split {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(10rem, 0.6fr);
+  align-items: end;
   gap: 1.2rem;
 }
 
@@ -1621,7 +1622,7 @@ html.has-action-dialog {
   transform: translateY(-50%);
 }
 
-.price-field .form-control {
+.price-field > span + .form-control {
   padding-left: 1.9rem;
 }
 
@@ -2320,7 +2321,8 @@ button:disabled {
   }
 }
 
-.family-sheet :is(#family-members-title, #add-family-member-title, #family-sharing) {
+.family-sheet
+  :is(#family-members-title, #add-family-member-title, #family-sharing, #family-settings) {
   scroll-margin-top: 1.5rem;
 }
 

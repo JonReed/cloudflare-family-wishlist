@@ -41,10 +41,10 @@ export function createWorkersAiProductExtractor(
 ): ProductAiExtractor {
   const model = resolveProductAiModel(configuredModel);
 
-  return async ({ pageText, needsTitle, needsPrice, imageCandidates }) => {
+  return async ({ pageText, needsTitle, needsPrice, imageCandidates, currency }) => {
     const requestedFields = [
       needsTitle ? 'title' : '',
-      needsPrice ? 'current GBP price' : '',
+      needsPrice ? `current ${currency} price` : '',
       imageCandidates.length ? 'primary product image candidate index' : ''
     ].filter(Boolean);
     const response = await ai.run(
@@ -114,20 +114,11 @@ function titleAppearsInPage(title: string, pageText: string): boolean {
   return comparableTitle.length >= 3 && ` ${comparablePage} `.includes(` ${comparableTitle} `);
 }
 
-function priceAppearsInPage(price: string, pageText: string): boolean {
-  const candidate = normalisePrice(price, 'GBP');
-  if (!candidate) return false;
-
-  for (const match of pageText.matchAll(/\d[\d,\s]*(?:\.\d{1,2})?/g)) {
-    if (normalisePrice(match[0], 'GBP') === candidate) return true;
-  }
-  return false;
-}
-
 export async function enhanceMetadataWithAi(
   html: string,
   metadata: ExtractedMetadata,
   extractWithAi: ProductAiExtractor,
+  currency: string,
   note: (message: string) => void
 ): Promise<ExtractedMetadata> {
   const needsTitle = !metadata.titleIsReliable;
@@ -142,6 +133,7 @@ export async function enhanceMetadataWithAi(
 
   try {
     const extracted = await extractWithAi({
+      currency,
       pageText,
       needsTitle,
       needsPrice,
@@ -158,8 +150,12 @@ export async function enhanceMetadataWithAi(
       aiAssisted = true;
     }
 
-    const candidatePrice = normalisePrice(extracted.price, extracted.currency);
-    if (needsPrice && candidatePrice && priceAppearsInPage(extracted.price, pageText)) {
+    const candidatePrice = normalisePrice(extracted.price, extracted.currency, currency);
+    if (
+      needsPrice &&
+      candidatePrice &&
+      pageText.split('\n').some((line) => normalisePrice(line, '', currency) === candidatePrice)
+    ) {
       price = candidatePrice;
       aiAssisted = true;
     }

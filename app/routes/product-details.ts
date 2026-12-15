@@ -1,12 +1,8 @@
 import { cloudflareContext, identityContext, organiserEmailForRequest } from '../lib/context';
-import { consumeProductLookupBudget, ProductLookupRateLimitError } from '../lib/db/product-lookups';
+import { lookupProduct } from '../lib/product-lookup';
+import { ProductLookupRateLimitError } from '../lib/db/product-lookups';
 import { ensureMemberForEmail } from '../lib/db/members';
-import {
-  createBrowserRunProductRenderer,
-  createWorkersAiProductExtractor,
-  fetchProductMetadata,
-  ProductMetadataError
-} from '../lib/product-metadata';
+import { ProductMetadataError } from '../lib/product-metadata';
 
 import type { Route } from './+types/product-details';
 
@@ -33,18 +29,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       organiserEmailForRequest(env, identity.email)
     );
     const formData = await request.formData();
-    await consumeProductLookupBudget(env.DB, member.id);
-    const metadata = await fetchProductMetadata(
-      formData.get('productUrl'),
-      new URL(request.url).hostname,
-      {
-        renderPage: createBrowserRunProductRenderer(env.BROWSER),
-        extractWithAi:
-          String(env.PRODUCT_AI_ENABLED).toLowerCase() === 'true'
-            ? createWorkersAiProductExtractor(env.AI, env.PRODUCT_AI_MODEL)
-            : undefined
-      }
-    );
+    const metadata = await lookupProduct(env, member.id, request, formData);
     return Response.json(metadata);
   } catch (error) {
     if (error instanceof ProductMetadataError) {

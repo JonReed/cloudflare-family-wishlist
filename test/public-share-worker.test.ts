@@ -100,6 +100,23 @@ describe('public share Worker boundary', () => {
     ).toBe(200);
   });
 
+  it('keeps the family settings route behind Access and enforces the same-origin form boundary', async () => {
+    const settings = {
+      method: 'POST',
+      body: new URLSearchParams({ intent: 'save-family-settings', currency: 'USD' })
+    };
+    expect((await fetchWorker('/family')).status).toBe(503);
+    expect(
+      (await fetchWorker('/family', { ...settings, headers: { Origin: origin } })).status
+    ).toBe(503);
+    const foreign = await fetchWorker('/family', {
+      ...settings,
+      headers: { Origin: 'https://other.example' }
+    });
+    expect(foreign.status).toBe(403);
+    expect(foreign.headers.get('Cache-Control')).toContain('no-store');
+  });
+
   it('keeps claims out of public responses and revokes only the selected link', async () => {
     const { owner, giver, token: oldToken } = await sharedFixture();
     const oldResponse = await (await fetchWorker(`/shared/${oldToken}`)).text();

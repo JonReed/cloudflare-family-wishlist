@@ -1,31 +1,36 @@
-import { data, Form, redirect, useNavigation } from 'react-router';
+import {
+  data,
+  Form,
+  redirect,
+  useNavigation,
+  type ShouldRevalidateFunctionArgs
+} from 'react-router';
 
 import { DefaultAddWishSubmit } from '../components/wishlist/form-fields';
+import { PriceField } from '../components/wishlist/price-field';
 import { ProductImageField } from '../components/product-image-field';
 import { SiteFooter } from '../components/site-footer';
 import { SiteHeader } from '../components/site-header';
 import { cloudflareContext, identityContext, organiserEmailForRequest } from '../lib/context';
+import { getFamilyCurrency } from '../lib/db/family-settings';
 import { ensureMemberForEmail } from '../lib/db/members';
-import { consumeProductLookupBudget, ProductLookupRateLimitError } from '../lib/db/product-lookups';
+import { lookupProduct } from '../lib/product-lookup';
+import { ProductLookupRateLimitError } from '../lib/db/product-lookups';
 import { ProductDiagnostics } from '../components/product-diagnostics';
 import {
   createWishlistItems,
   listFamilyWishlists,
-  WishlistInputError,
-  type ItemInput
+  WishlistCurrencyChangedError,
+  WishlistInputError
 } from '../lib/db/wishlists';
 import {
+  itemInput,
   productFormDraft,
   submittedWishDraft,
   type ProductFormDraft
 } from '../lib/wishlist-form-draft';
 import { normaliseProductUrl } from '../lib/product-url';
-import {
-  createBrowserRunProductRenderer,
-  createWorkersAiProductExtractor,
-  fetchProductMetadata,
-  ProductMetadataError
-} from '../lib/product-metadata';
+import { ProductMetadataError } from '../lib/product-metadata';
 
 import type { Route } from './+types/add';
 
@@ -39,26 +44,16 @@ export function meta() {
   ];
 }
 
-function blankProduct(productUrl = ''): ProductFormDraft {
+function blankProduct(productUrl: string, currency: string): ProductFormDraft {
   return {
     productUrl,
     title: '',
     price: '',
+    priceCurrency: currency,
     imageUrl: '',
     aiAssisted: false,
     notes: '',
     priority: 'normal'
-  };
-}
-
-function itemInput(formData: FormData): ItemInput {
-  return {
-    title: formData.get('title'),
-    notes: formData.get('notes'),
-    productUrl: formData.get('productUrl'),
-    imageUrl: formData.get('imageUrl'),
-    price: formData.get('price'),
-    priority: formData.get('priority')
   };
 }
 
@@ -76,7 +71,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     identity.email,
     organiserEmailForRequest(env, identity.email)
   );
-  const wishlists = await listFamilyWishlists(env.DB, member.id);
+  const [wishlists, currency] = await Promise.all([
+    listFamilyWishlists(env.DB, member.id),
+    getFamilyCurrency(env.DB)
+  ]);
   const sharedUrl = new URL(request.url).searchParams.get('url') ?? '';
   const productUrl = normaliseProductUrl(sharedUrl);
 
@@ -84,11 +82,20 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   // the form must never wait for the shop, Browser Run or AI enrichment.
   return {
     member,
+    currency,
     wishlists,
-    product: blankProduct(productUrl ?? ''),
+    product: blankProduct(productUrl ?? '', currency),
     fetchError:
       sharedUrl && !productUrl ? 'Use a web link beginning with http:// or https://.' : null
   };
+}
+
+// A conflict must fetch the new currency so the draft can be corrected without a page refresh.
+export function shouldRevalidate({
+  actionStatus,
+  defaultShouldRevalidate
+}: ShouldRevalidateFunctionArgs) {
+  return actionStatus === 409 || defaultShouldRevalidate;
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -101,22 +108,12 @@ export async function action({ request, context }: Route.ActionArgs) {
   );
   const formData = await request.formData();
   const wishlistIds = selectedWishlistIds(formData);
-  const intent = formData.get('intent');
+  const intents = formData.getAll('intent');
+  const intent = intents.length === 1 ? intents[0] : null;
 
   if (intent === 'fetch-product') {
     try {
-      await consumeProductLookupBudget(env.DB, member.id);
-      const product = await fetchProductMetadata(
-        formData.get('productUrl'),
-        new URL(request.url).hostname,
-        {
-          renderPage: createBrowserRunProductRenderer(env.BROWSER),
-          extractWithAi:
-            String(env.PRODUCT_AI_ENABLED).toLowerCase() === 'true'
-              ? createWorkersAiProductExtractor(env.AI, env.PRODUCT_AI_MODEL)
-              : undefined
-        }
-      );
+      const product = await lookupProduct(env, member.id, request, formData);
 
       return {
         draft: productFormDraft(formData, product),
@@ -140,6 +137,9 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   try {
+    if (intent !== 'add-item') {
+      throw new WishlistInputError('Choose whether to fill in the details or add the wish.');
+    }
     await createWishlistItems(env.DB, member.id, wishlistIds, itemInput(formData));
     const firstWishlistId = wishlistIds.find((value): value is string => typeof value === 'string');
 
@@ -154,7 +154,7 @@ export async function action({ request, context }: Route.ActionArgs) {
           draft: submittedWishDraft(formData),
           selectedWishlistIds: wishlistIds
         },
-        { status: 400 }
+        { status: error instanceof WishlistCurrencyChangedError ? 409 : 400 }
       );
     }
 
@@ -297,25 +297,12 @@ export default function AddWish({ loaderData, actionData }: Route.ComponentProps
             </div>
 
             <div className="form-split">
-              <div>
-                <label htmlFor="bookmarklet-price" className="form-label">
-                  Rough price
-                </label>
-                <div className="price-field">
-                  <span aria-hidden="true">£</span>
-                  <input
-                    id="bookmarklet-price"
-                    name="price"
-                    inputMode="decimal"
-                    maxLength={10}
-                    defaultValue={draft.price}
-                    className="form-control"
-                    placeholder="24.50"
-                    data-product-price=""
-                  />
-                </div>
-              </div>
-
+              <PriceField
+                id="bookmarklet-price"
+                currency={loaderData.currency}
+                draft={draft}
+                lookup
+              />
               <div>
                 <label htmlFor="bookmarklet-priority" className="form-label">
                   How much is it wanted?

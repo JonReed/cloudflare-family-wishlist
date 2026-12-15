@@ -22,9 +22,9 @@ function labelledTwitterPrice(values: Map<string, string>): string {
   return '';
 }
 
-function firstValidPrice(candidates: PriceCandidate[]): string {
+function firstValidPrice(candidates: PriceCandidate[], currency: string): string {
   for (const candidate of candidates) {
-    const price = normalisePrice(candidate.price, candidate.currency);
+    const price = normalisePrice(candidate.price, candidate.currency, currency);
     if (price) return price;
   }
   return '';
@@ -68,7 +68,8 @@ function cleanFallbackTitle(rawTitle: string, evidence: PageEvidence, productUrl
 
 export async function extractMetadata(
   html: string,
-  productUrl: string
+  productUrl: string,
+  currency: string
 ): Promise<ExtractedMetadata> {
   const evidence = await extractPageEvidence(html);
   const jsonLd = extractJsonLdProduct(html, productUrl);
@@ -128,10 +129,16 @@ export async function extractMetadata(
       currency: metaCurrency
     }
   ];
-  const price = firstValidPrice([
-    ...(adapter?.priceCandidates(evidence) ?? []),
-    ...standardCandidates
-  ]);
+  const candidates = [...(adapter?.priceCandidates(evidence) ?? []), ...standardCandidates];
+  // Only the UK retailer adapters have a known default for unlabelled numeric prices.
+  if (adapter) {
+    for (const candidate of candidates) {
+      if (!candidate.currency && /^[0-9., ]+$/.test(candidate.price)) {
+        candidate.currency = metaCurrency || 'GBP';
+      }
+    }
+  }
+  const price = firstValidPrice(candidates, currency);
   const imageUrl = firstValidImageUrl(
     [
       ...(adapter?.imageCandidates(evidence) ?? []),

@@ -1,3 +1,5 @@
+import { parsePrice, priceDigits, priceExample } from '../currency';
+import { getFamilyCurrency } from './family-settings';
 import { normaliseProductImageUrl, normaliseProductUrl } from '../product-url';
 
 export const ITEM_PRIORITIES = ['low', 'normal', 'high'] as const;
@@ -45,6 +47,7 @@ export type ItemInput = {
   productUrl: FormDataEntryValue | null;
   imageUrl: FormDataEntryValue | null;
   price: FormDataEntryValue | null;
+  priceCurrency?: string;
   priority: FormDataEntryValue | null;
 };
 
@@ -73,7 +76,7 @@ type NormalisedItemInput = {
   productUrl: string | null;
   imageUrl: string | null;
   priceAmountMinor: number | null;
-  priceCurrency: 'GBP' | null;
+  priceCurrency: string | null;
   priority: ItemPriority;
 };
 
@@ -120,6 +123,14 @@ const LIST_FAMILY_WISHLISTS = `
 
 export class WishlistInputError extends Error {}
 
+export class WishlistCurrencyChangedError extends WishlistInputError {
+  constructor() {
+    super(
+      'The currency has changed. Enter the price again in the currency shown, or leave it blank.'
+    );
+  }
+}
+
 function requireUuid(value: unknown, label: string): string {
   if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
     throw new WishlistInputError(`${label} is invalid.`);
@@ -136,7 +147,11 @@ function requireString(value: FormDataEntryValue | null, label: string): string 
   return value;
 }
 
-function normaliseItemInput(input: ItemInput): NormalisedItemInput {
+async function normaliseItemInput(
+  db: D1Database,
+  input: ItemInput,
+  itemId?: string
+): Promise<NormalisedItemInput> {
   const title = requireString(input.title, 'A name for the wish').trim();
   if (title.length < 1 || title.length > 160) {
     throw new WishlistInputError('Give the wish a name between 1 and 160 characters.');
@@ -165,14 +180,34 @@ function normaliseItemInput(input: ItemInput): NormalisedItemInput {
 
   const priceValue = requireString(input.price, 'The price').trim();
   let priceAmountMinor: number | null = null;
+  let priceCurrency: string | null = null;
   if (priceValue) {
-    const match = /^(0|[1-9]\d{0,6})(?:\.(\d{1,2}))?$/.exec(priceValue);
-    if (!match) {
-      throw new WishlistInputError('Enter a price in pounds and pence, such as 24.50.');
+    // A priced wish keeps its original unit even after the organiser changes the default.
+    priceCurrency = itemId
+      ? await db
+          .prepare(
+            `SELECT COALESCE(items.price_currency, (SELECT currency FROM family_settings WHERE id = 1)) AS currency
+           FROM items JOIN wishlists ON wishlists.id = items.wishlist_id
+           JOIN members ON members.id = wishlists.owner_member_id
+           WHERE items.id = ?1 AND members.disabled_at IS NULL`
+          )
+          .bind(itemId)
+          .first<string>('currency')
+      : await getFamilyCurrency(db);
+    if (!priceCurrency) {
+      throw new WishlistInputError('We couldn’t find that wish. It may have been removed.');
+    }
+    if (input.priceCurrency !== undefined && input.priceCurrency !== priceCurrency) {
+      throw new WishlistCurrencyChangedError();
     }
 
-    const [, pounds, pence = ''] = match;
-    priceAmountMinor = Number(pounds) * 100 + Number(pence.padEnd(2, '0'));
+    const digits = priceDigits(priceCurrency);
+    priceAmountMinor = parsePrice(priceValue, digits);
+    if (priceAmountMinor === null) {
+      throw new WishlistInputError(
+        `Enter a price in ${priceCurrency}, such as ${priceExample(digits)}.`
+      );
+    }
   }
 
   const priority = requireString(input.priority, 'A choice');
@@ -186,7 +221,7 @@ function normaliseItemInput(input: ItemInput): NormalisedItemInput {
     productUrl,
     imageUrl,
     priceAmountMinor,
-    priceCurrency: priceAmountMinor === null ? null : 'GBP',
+    priceCurrency,
     priority: priority as ItemPriority
   };
 }
@@ -266,44 +301,7 @@ export async function createWishlistItem(
   wishlistId: string,
   input: ItemInput
 ): Promise<void> {
-  const actorId = requireUuid(actorMemberId, 'The signed-in member');
-  const targetWishlistId = requireUuid(wishlistId, 'The wishlist');
-  const item = normaliseItemInput(input);
-
-  const result = await db
-    .prepare(
-      `INSERT INTO items (
-         id, wishlist_id, title, notes, product_url, image_url,
-         price_amount_minor, price_currency, priority, position, created_by_member_id
-       )
-       SELECT
-         ?1, wishlists.id, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-         COALESCE((
-           SELECT MAX(existing_items.position) + 1
-           FROM items AS existing_items
-           WHERE existing_items.wishlist_id = wishlists.id
-         ), 0),
-         ?9
-       FROM wishlists
-       INNER JOIN members AS owners ON owners.id = wishlists.owner_member_id
-       WHERE wishlists.id = ?10 AND owners.disabled_at IS NULL
-         AND EXISTS (SELECT 1 FROM members WHERE id = ?9 AND disabled_at IS NULL)`
-    )
-    .bind(
-      crypto.randomUUID(),
-      item.title,
-      item.notes,
-      item.productUrl,
-      item.imageUrl,
-      item.priceAmountMinor,
-      item.priceCurrency,
-      item.priority,
-      actorId,
-      targetWishlistId
-    )
-    .run();
-
-  requireChanged(result, 'We couldn’t find that wishlist. Refresh the page and try again.');
+  return createWishlistItems(db, actorMemberId, [wishlistId], input);
 }
 
 export async function createWishlistItems(
@@ -325,17 +323,14 @@ export async function createWishlistItems(
   const targetWishlistIds = [
     ...new Set(wishlistIds.map((wishlistId) => requireUuid(wishlistId, 'The wishlist')))
   ];
-  const item = normaliseItemInput(input);
-  const selectedValues = targetWishlistIds.map(() => '(?, ?)').join(', ');
-  const selectedBindings = targetWishlistIds.flatMap((wishlistId) => [
-    wishlistId,
-    crypto.randomUUID()
-  ]);
+  const item = await normaliseItemInput(db, input);
+  const selected = Object.fromEntries(targetWishlistIds.map((id) => [id, crypto.randomUUID()]));
 
+  // Recheck the displayed currency in the write, alongside the all-or-nothing list check.
   const result = await db
     .prepare(
       `WITH selected_wishlists (wishlist_id, item_id) AS (
-         VALUES ${selectedValues}
+         SELECT key, value FROM json_each(?1)
        )
        INSERT INTO items (
          id, wishlist_id, title, notes, product_url, image_url,
@@ -344,16 +339,18 @@ export async function createWishlistItems(
        SELECT
          selected_wishlists.item_id,
          wishlists.id,
-         ?, ?, ?, ?, ?, ?, ?,
+         ?2, ?3, ?4, ?5, ?6, ?7, ?8,
          COALESCE((
            SELECT MAX(existing_items.position) + 1
            FROM items AS existing_items
            WHERE existing_items.wishlist_id = wishlists.id
          ), 0),
-         ?
+         ?9
        FROM selected_wishlists
        INNER JOIN wishlists ON wishlists.id = selected_wishlists.wishlist_id
-       WHERE (
+       WHERE (?7 IS NULL OR ?7 = (SELECT currency FROM family_settings WHERE id = 1))
+       AND EXISTS (SELECT 1 FROM members WHERE id = ?9 AND disabled_at IS NULL)
+       AND (
          SELECT COUNT(*)
          FROM selected_wishlists AS requested_wishlists
        ) = (
@@ -366,7 +363,7 @@ export async function createWishlistItems(
        )`
     )
     .bind(
-      ...selectedBindings,
+      JSON.stringify(selected),
       item.title,
       item.notes,
       item.productUrl,
@@ -379,8 +376,13 @@ export async function createWishlistItems(
     .run();
 
   if (!result.success || result.meta.changes !== targetWishlistIds.length) {
+    if (item.priceCurrency && item.priceCurrency !== (await getFamilyCurrency(db))) {
+      throw new WishlistCurrencyChangedError();
+    }
     throw new WishlistInputError(
-      'We couldn’t find every wishlist. Refresh the page and choose them again.'
+      targetWishlistIds.length === 1
+        ? 'We couldn’t find that wishlist. Refresh the page and try again.'
+        : 'We couldn’t find every wishlist. Refresh the page and choose them again.'
     );
   }
 }
@@ -391,7 +393,9 @@ export async function updateWishlistItem(
   input: ItemInput
 ): Promise<void> {
   const targetItemId = requireUuid(itemId, 'The item');
-  const item = normaliseItemInput(input);
+  const item = await normaliseItemInput(db, input, targetItemId);
+  // A stale blank form must not erase a price since saved in a different currency.
+  const displayedCurrency = input.priceCurrency ?? null;
 
   const result = await db
     .prepare(
@@ -405,7 +409,12 @@ export async function updateWishlistItem(
          price_currency = ?6,
          priority = ?7,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-       WHERE id = ?8 AND EXISTS (
+       WHERE id = ?8
+       AND (
+         (?6 IS NULL AND (price_currency IS NULL OR ?9 IS NULL OR price_currency = ?9))
+         OR ?6 = COALESCE(price_currency, (SELECT currency FROM family_settings WHERE id = 1))
+       )
+       AND EXISTS (
          SELECT 1 FROM wishlists
          INNER JOIN members AS owners ON owners.id = wishlists.owner_member_id
          WHERE wishlists.id = items.wishlist_id AND owners.disabled_at IS NULL
@@ -419,11 +428,15 @@ export async function updateWishlistItem(
       item.priceAmountMinor,
       item.priceCurrency,
       item.priority,
-      targetItemId
+      targetItemId,
+      displayedCurrency
     )
     .run();
 
-  requireChanged(result, 'We couldn’t find that wish. It may have been removed.');
+  requireChanged(
+    result,
+    'This wish has changed or was removed. Refresh the page and check it again.'
+  );
 }
 
 export async function deleteWishlistItem(db: D1Database, itemId: string): Promise<void> {

@@ -59,7 +59,7 @@ await test('a stable release updates a household, preserves workflows and settin
   try {
     f.commit(f.root, '.github/local.yml', 'household workflow\n');
     writeFileSync(join(f.root, '.wishlist-installation.json'), 'private installation settings');
-    const migrationPath = 'migrations/0016_link_reservations.sql';
+    const migrationPath = 'migrations/0017_family_settings.sql';
     const migration = readFileSync(join(import.meta.dirname, '..', migrationPath), 'utf8');
     mkdirSync(join(f.upstream, 'migrations'));
     f.commit(f.upstream, migrationPath, migration);

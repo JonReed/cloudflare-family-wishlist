@@ -1,14 +1,11 @@
 import type { WishlistItem } from '../../lib/db/wishlists';
 import type { ProductFormDraft } from '../../lib/wishlist-form-draft';
 import { ProductImageField } from '../product-image-field';
-
-function priceInputValue(item: WishlistItem): string {
-  if (item.priceAmountMinor === null) return '';
-  return (item.priceAmountMinor / 100).toFixed(2);
-}
+import { PriceField } from './price-field';
 
 export function ItemFields({
   item,
+  currency,
   formId,
   recipientName,
   urlFirst = false,
@@ -17,6 +14,7 @@ export function ItemFields({
   urlStatus
 }: {
   item?: WishlistItem;
+  currency: string;
   formId: string;
   recipientName: string;
   urlFirst?: boolean;
@@ -102,24 +100,13 @@ export function ItemFields({
 
       <div className="form-split">
         {urlFirst ? null : urlField}
-        <div>
-          <label htmlFor={`${formId}-price`} className="form-label">
-            Rough price
-          </label>
-          <div className="price-field">
-            <span aria-hidden="true">£</span>
-            <input
-              id={`${formId}-price`}
-              name="price"
-              inputMode="decimal"
-              pattern="(?:0|[1-9][0-9]{0,6})(?:\.[0-9]{1,2})?"
-              defaultValue={item ? priceInputValue(item) : (draft?.price ?? '')}
-              className="form-control"
-              placeholder="0.99"
-              data-product-price={urlFirst ? '' : undefined}
-            />
-          </div>
-        </div>
+        <PriceField
+          id={`${formId}-price`}
+          currency={currency}
+          amountMinor={item?.priceAmountMinor}
+          draft={draft}
+          lookup={urlFirst}
+        />
         {urlFirst ? priorityField : null}
       </div>
 

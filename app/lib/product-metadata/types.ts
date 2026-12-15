@@ -17,6 +17,7 @@ export type ProductMetadata = {
 };
 
 type ProductAiRequest = {
+  currency: string;
   pageText: string;
   needsTitle: boolean;
   needsPrice: boolean;
@@ -42,6 +43,7 @@ export type ProductAiImageCandidate = {
 export type ProductAiExtractor = (request: ProductAiRequest) => Promise<ProductAiResult>;
 
 export type ProductMetadataOptions = {
+  currency?: string;
   fetchPage?: FetchPage;
   renderPage?: ProductPageRenderer;
   extractWithAi?: ProductAiExtractor;

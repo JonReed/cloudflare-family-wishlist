@@ -15,6 +15,76 @@ function htmlResponse(html: string, init?: ResponseInit): Response {
 }
 
 describe('fetchProductMetadata', () => {
+  it.each([
+    ['EUR', 'EUR', '1.234,56 €', '1234.56'],
+    ['EUR', '', '€12,50', '12.50'],
+    ['EUR', 'USD', '12.50', ''],
+    ['EUR', 'EUR', '£12.50', ''],
+    ['EUR', 'EUR', '-€12.50', ''],
+    ['EUR', 'EUR', '12.50 USD', ''],
+    ['EUR', 'EUR', 'EUR 12.50 USD', ''],
+    ['EUR', 'EUR', '2 for €30', ''],
+    ['EUR', 'EUR', '12 50', ''],
+    ['EUR', 'EUR', '1 259,50 €', '1259.50'],
+    ['EUR', 'EUR', '1.299', ''],
+    ['EUR', '', '12.50', ''],
+    ['USD', 'USD', '$1,299.50', '1299.50'],
+    ['USD', 'USD', 'CA$12.50', ''],
+    ['USD', 'USD', '-US$12.50', ''],
+    ['USD', '', 'US$12.50', '12.50'],
+    ['CAD', 'CAD', 'US$12.50', ''],
+    ['CAD', 'CAD', 'CA$12.50', '12.50'],
+    ['CAD', '', '$12.50', ''],
+    ['CAD', 'USD', '$12.50', ''],
+    ['JPY', 'JPY', '1800.00', '1800'],
+    ['JPY', '', 'JPY 1,800', '1800'],
+    ['JPY', '', '¥1,800', ''],
+    ['JPY', 'JPY', '1800.25', ''],
+    ['KWD', 'KWD', '4.025', '4.025'],
+    ['KWD', 'KWD', '1,234.567', '1234.567'],
+    ['KWD', 'KWD', '1.234,567', '1234.567'],
+    ['KWD', 'KWD', '4,025', '4.025'],
+    ['GBP', '', 'USD 15.00', '']
+  ])('imports only supported %s amounts from %s %s', async (currency, code, amount, expected) => {
+    const metadata = await fetchProductMetadata('https://shop.example/book', 'wishlist.example', {
+      currency,
+      fetchPage: () =>
+        Promise.resolve(
+          htmlResponse(`
+        <meta property="og:title" content="A book">
+        <meta property="product:price:currency" content="${code}">
+        <meta property="product:price:amount" content="${amount}">
+      `)
+        )
+    });
+    expect(metadata).toMatchObject({ title: 'A book', price: expected });
+  });
+
+  it.each([
+    ['€', '12.50'],
+    ['£', '']
+  ])(
+    'requires matching currency evidence for AI on a rendered page with %s',
+    async (symbol, price) => {
+      const extractWithAi = vi.fn<ProductAiExtractor>(() =>
+        Promise.resolve({ title: 'A book', price: '12.50', currency: 'EUR', imageIndex: null })
+      );
+      const metadata = await fetchProductMetadata('https://shop.example/book', 'wishlist.example', {
+        currency: 'EUR',
+        fetchPage: () => Promise.resolve(new Response('Forbidden', { status: 403 })),
+        renderPage: (url) =>
+          Promise.resolve({
+            finalUrl: url,
+            navigationUrls: [],
+            html: `<title>A book</title><main><p>${symbol}12.50</p></main>`
+          }),
+        extractWithAi
+      });
+      expect(extractWithAi.mock.calls[0]?.[0].currency).toBe('EUR');
+      expect(metadata.price).toBe(price);
+    }
+  );
+
   it('waits for rendered metadata with one bounded browser action', async () => {
     const quickAction = vi.fn(() =>
       Promise.resolve(

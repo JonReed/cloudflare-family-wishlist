@@ -19,8 +19,8 @@ separate bar at the bottom of the screen, with no acceptance step.
 
 ## Add an idea
 
-Add a wish on the list you want it to appear on. A name is enough: a shop link, picture, notes,
-approximate price in pounds and priority are optional. High-priority wishes appear first.
+Add a wish on the list you want it to appear on. A name is enough. A shop link, picture, notes,
+rough price and priority are optional. High-priority wishes appear first.
 Experiences and homemade gifts belong here just as much as products.
 Press Enter in the wish name to add it. If a field needs correcting, the form keeps your draft.
 
@@ -30,6 +30,7 @@ in full.
 
 Have a product link? Use **Fill from link**, then check the suggested name, picture and price before
 saving. You can change any suggestion. Lookup does not buy anything or save a wish automatically.
+If the shop shows a different currency or the currency is unclear, the price may be left blank.
 
 When you share a shop page using **Add from anywhere**, the draft opens before product lookup
 finishes. A fetching message explains what is happening. The fields receiving product details and
@@ -40,6 +41,28 @@ product fields yourself; a late result will not overwrite your work.
 The **Add from anywhere** page explains the optional phone shortcuts and desktop browser button.
 You can also just copy a link into the wishlist. If a shop blocks lookup or gives incomplete details,
 manual entry still works. Core forms work without JavaScript; automatic background lookup needs it.
+
+## Choose your family's currency
+
+New prices start in British pounds (GBP). The family organiser can change this for everyone.
+
+1. Open **Manage**.
+2. Choose **Family settings** under **On this page**.
+3. Select a **Currency**. The list is ordered by three-letter code, such as EUR for euros.
+4. Choose **Save currency**.
+
+**Done when** the confirmation shows your chosen code. You’ll also see it beside **Rough price**
+when you add a wish.
+
+If the currency changes while you’re adding a wish, the form keeps your other details and asks you
+to check the price. Enter an amount in the currency now shown, or leave the price blank.
+
+Enter prices without thousands separators. You can use a decimal point or comma where the currency
+allows it. For example, enter `19.95` or `19,95` for euros and `2500` for Japanese yen.
+
+Saved prices keep their original currency, even when you edit a wish or share a list. The wishlist
+doesn’t convert amounts. To replace a price in another currency, clear it and save the wish first.
+Then edit the wish again and enter the new price in the family currency.
 
 ## Plan a gift without spoiling it
 

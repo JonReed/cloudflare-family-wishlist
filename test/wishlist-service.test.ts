@@ -59,9 +59,9 @@ describe('wishlist service', () => {
     [{ imageUrl: 'http://example.com/gift.jpg' }, 'picture link doesn’t look right'],
     [{ imageUrl: 'https://127.0.0.1/gift.jpg' }, 'picture link doesn’t look right'],
     [{ imageUrl: 'https://user:secret@example.com/gift.jpg' }, 'picture link doesn’t look right'],
-    [{ price: '-1' }, 'pounds and pence'],
-    [{ price: '12.345' }, 'pounds and pence'],
-    [{ price: '10000000' }, 'pounds and pence'],
+    [{ price: '-1' }, 'price in GBP'],
+    [{ price: '12.345' }, 'price in GBP'],
+    [{ price: '10000000' }, 'price in GBP'],
     [{ priority: 'urgent' }, 'options shown']
   ])('rejects invalid item input: %o', async (overrides, message) => {
     const member = await createMember('owner@example.com');

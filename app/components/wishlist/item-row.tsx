@@ -1,4 +1,5 @@
 import type { FamilyWishlist, WishlistItem } from '../../lib/db/wishlists';
+import { formatPrice } from '../../lib/currency';
 import type { ProductFormDraft } from '../../lib/wishlist-form-draft';
 import { useCallback, useState } from 'react';
 import { ClaimControls, ClaimStatus } from './claim-controls';
@@ -13,15 +14,9 @@ import { Icon } from '../icon';
 import { WishPriorityLabel } from './priority-label';
 import { WishTitle } from './wish-title';
 
-function formatPrice(amountMinor: number, currency: string): string {
-  return new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency
-  }).format(amountMinor / 100);
-}
-
 export function WishlistItemRow({
   wishlist,
+  currency,
   item,
   eligibleBuyers,
   wasJustEdited,
@@ -32,6 +27,7 @@ export function WishlistItemRow({
   onEditError
 }: {
   wishlist: FamilyWishlist;
+  currency: string;
   item: WishlistItem;
   eligibleBuyers: FamilyWishlist['owner'][];
   wasJustEdited: boolean;
@@ -138,6 +134,7 @@ export function WishlistItemRow({
                         <ActionFields wishlistId={wishlist.id} itemId={item.id} />
                         <fieldset className="edit-form-fields" disabled={isPending}>
                           <ItemFields
+                            currency={item.priceCurrency ?? currency}
                             draft={editDraft}
                             item={editDraft ? undefined : item}
                             formId={formId}

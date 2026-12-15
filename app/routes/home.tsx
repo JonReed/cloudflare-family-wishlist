@@ -1,11 +1,11 @@
 import type { Route } from './+types/home';
 import { cloudflareContext, identityContext, organiserEmailForRequest } from '../lib/context';
+import { getFamilyCurrency } from '../lib/db/family-settings';
 import { ensureMemberForEmail } from '../lib/db/members';
 import {
   listFamilyWishlists,
   listGuestClaimBuyers,
   WishlistInputError,
-  type ItemInput,
   createWishlistItem,
   updateWishlistItem,
   deleteWishlistItem,
@@ -15,14 +15,10 @@ import {
   setOwnClaimState,
   unclaimWishlistItem
 } from '../lib/db/wishlists';
-import { consumeProductLookupBudget, ProductLookupRateLimitError } from '../lib/db/product-lookups';
-import {
-  fetchProductMetadata,
-  createBrowserRunProductRenderer,
-  createWorkersAiProductExtractor,
-  ProductMetadataError
-} from '../lib/product-metadata';
-import { productFormDraft, submittedWishDraft } from '../lib/wishlist-form-draft';
+import { lookupProduct } from '../lib/product-lookup';
+import { ProductLookupRateLimitError } from '../lib/db/product-lookups';
+import { ProductMetadataError } from '../lib/product-metadata';
+import { itemInput, productFormDraft, submittedWishDraft } from '../lib/wishlist-form-draft';
 import { redirect } from 'react-router';
 import { SiteHeader } from '../components/site-header';
 import { WishlistTags } from '../components/wishlist-tags';
@@ -48,7 +44,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     identity.email,
     organiserEmailForRequest(env, identity.email)
   );
-  const wishlists = await listFamilyWishlists(env.DB, member.id);
+  const [wishlists, currency] = await Promise.all([
+    listFamilyWishlists(env.DB, member.id),
+    getFamilyCurrency(env.DB)
+  ]);
   const requestedWishlistId = new URL(request.url).searchParams.get('list');
   const activeWishlist =
     wishlists.find((wishlist) => wishlist.id === requestedWishlistId) ?? wishlists[0] ?? null;
@@ -61,7 +60,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     )
       ? await listGuestClaimBuyers(env.DB, member.id, activeWishlist.id)
       : [];
-  return { member, wishlists, activeWishlist, eligibleBuyers };
+  return { member, wishlists, activeWishlist, eligibleBuyers, currency };
 }
 
 function formString(formData: FormData, name: string): string {
@@ -71,17 +70,6 @@ function formString(formData: FormData, name: string): string {
   }
 
   return value;
-}
-
-function itemInput(formData: FormData): ItemInput {
-  return {
-    title: formData.get('title'),
-    notes: formData.get('notes'),
-    productUrl: formData.get('productUrl'),
-    imageUrl: formData.get('imageUrl'),
-    price: formData.get('price'),
-    priority: formData.get('priority')
-  };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -100,17 +88,8 @@ export async function action({ request, context }: Route.ActionArgs) {
 
     switch (intent) {
       case 'fetch-product': {
-        const productUrl = formData.get('productUrl');
-
         try {
-          await consumeProductLookupBudget(env.DB, member.id);
-          const product = await fetchProductMetadata(productUrl, new URL(request.url).hostname, {
-            renderPage: createBrowserRunProductRenderer(env.BROWSER),
-            extractWithAi:
-              String(env.PRODUCT_AI_ENABLED).toLowerCase() === 'true'
-                ? createWorkersAiProductExtractor(env.AI, env.PRODUCT_AI_MODEL)
-                : undefined
-          });
+          const product = await lookupProduct(env, member.id, request, formData);
           return { wishlistId, product: productFormDraft(formData, product), fetchError: null };
         } catch (error) {
           if (!(
@@ -212,7 +191,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export default function Home({ loaderData, actionData }: Route.ComponentProps) {
-  const { member, wishlists, activeWishlist, eligibleBuyers } = loaderData;
+  const { member, wishlists, activeWishlist, eligibleBuyers, currency } = loaderData;
 
   return (
     <div className="site-shell">
@@ -247,6 +226,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
             <div className="wishlist-workspace">
               <WishlistSheet
                 key={activeWishlist.id}
+                currency={currency}
                 wishlist={activeWishlist}
                 eligibleBuyers={eligibleBuyers}
                 failedEdit={
@@ -257,7 +237,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
                     : undefined
                 }
               />
-              <AddWishPanel wishlist={activeWishlist} actionData={actionData} />
+              <AddWishPanel currency={currency} wishlist={activeWishlist} actionData={actionData} />
             </div>
           ) : (
             <section className="wishlist-sheet no-lists">

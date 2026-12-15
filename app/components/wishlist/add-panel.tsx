@@ -32,9 +32,11 @@ function clearAddedWishForm(form: HTMLFormElement): void {
 
 export function AddWishPanel({
   wishlist,
+  currency,
   actionData
 }: {
   wishlist: FamilyWishlist;
+  currency: string;
   actionData: Route.ComponentProps['actionData'];
 }) {
   const addFormId = `add-${wishlist.id}`;
@@ -105,6 +107,7 @@ export function AddWishPanel({
               <DefaultAddWishSubmit />
               <ItemFields
                 formId={addFormId}
+                currency={currency}
                 recipientName={recipientName}
                 urlFirst
                 draft={

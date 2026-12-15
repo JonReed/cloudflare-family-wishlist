@@ -34,6 +34,7 @@ export async function fetchProductMetadata(
   blockedHostname: string,
   options: ProductMetadataOptions = {}
 ): Promise<ProductMetadata> {
+  const currency = options.currency ?? 'GBP';
   const fetchPage = options.fetchPage ?? ((url: string, init: RequestInit) => fetch(url, init));
   const normalised = normaliseProductUrl(input);
   if (!normalised) {
@@ -89,7 +90,7 @@ export async function fetchProductMetadata(
           rendered.html,
           finalAdapter?.htmlByteLimit ?? MAX_HTML_BYTES
         );
-        const metadata = await extractMetadata(html, renderedProductUrl);
+        const metadata = await extractMetadata(html, renderedProductUrl, currency);
         note(
           metadata.challengeDetected
             ? 'Browser fallback: verification page'
@@ -164,6 +165,7 @@ export async function fetchProductMetadata(
                 rendered.html,
                 metadata,
                 options.extractWithAi,
+                currency,
                 note
               );
             }
@@ -193,7 +195,7 @@ export async function fetchProductMetadata(
         response,
         retailerAdapter(target)?.htmlByteLimit ?? MAX_HTML_BYTES
       );
-      let metadata = await extractMetadata(html, productUrl);
+      let metadata = await extractMetadata(html, productUrl, currency);
       if (metadata.challengeDetected) {
         note(`${stage}: verification page`);
         if (applyRetailerRetry()) continue;
@@ -215,7 +217,13 @@ export async function fetchProductMetadata(
         }
       }
       if (options.extractWithAi) {
-        metadata = await enhanceMetadataWithAi(html, metadata, options.extractWithAi, note);
+        metadata = await enhanceMetadataWithAi(
+          html,
+          metadata,
+          options.extractWithAi,
+          currency,
+          note
+        );
       }
       if (!metadata.title && !metadata.price) {
         note('Extraction: no usable name or price found');

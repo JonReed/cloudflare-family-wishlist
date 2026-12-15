@@ -71,7 +71,6 @@ function enhanceProductForms() {
     if (enhancedForms.has(form)) continue;
     const urlInput = form.querySelector('[data-product-url]');
     const titleInput = form.querySelector('[data-product-title]');
-    const priceInput = form.querySelector('[data-product-price]');
     const imageInput = form.querySelector('[data-product-image]');
     const fetchButton = form.querySelector('[data-product-fetch]');
     const status = form.querySelector('[data-product-status]');
@@ -106,7 +105,6 @@ function enhanceProductForms() {
       !(form instanceof HTMLFormElement) ||
       !(urlInput instanceof HTMLInputElement) ||
       !(titleInput instanceof HTMLInputElement) ||
-      !(priceInput instanceof HTMLInputElement) ||
       !(imageInput instanceof HTMLInputElement) ||
       !(fetchButton instanceof HTMLButtonElement) ||
       !(status instanceof HTMLElement)
@@ -135,7 +133,7 @@ function enhanceProductForms() {
       for (const control of [
         urlInput,
         titleInput,
-        priceInput,
+        form.querySelector('[data-product-price]'),
         imageInput,
         form.querySelector('[data-product-image-remove]'),
         ...form.querySelectorAll('button[value="add-item"]')
@@ -184,6 +182,12 @@ function enhanceProductForms() {
       }
       if (!force && productUrl === lastRequestedUrl) return;
 
+      // Revalidation can replace the price field when the family currency changes.
+      const priceInput = form.querySelector('[data-product-price]');
+      const currencyInput = form.elements.namedItem('priceCurrency');
+      if (!(priceInput instanceof HTMLInputElement) || !(currencyInput instanceof HTMLInputElement))
+        return;
+
       lastRequestedUrl = productUrl;
       activeRequest?.abort();
       const controller = new AbortController();
@@ -197,6 +201,7 @@ function enhanceProductForms() {
       try {
         const body = new FormData();
         body.set('productUrl', productUrl);
+        body.set('priceCurrency', currencyInput.value);
         const response = await fetch('/product-details', {
           method: 'POST',
           headers: { Accept: 'application/json' },
@@ -228,7 +233,9 @@ function enhanceProductForms() {
 
         urlInput.value = result.productUrl;
         generatedTitle = fillGeneratedField(titleInput, result.title, generatedTitle);
-        generatedPrice = fillGeneratedField(priceInput, result.price, generatedPrice);
+        if (priceInput.isConnected) {
+          generatedPrice = fillGeneratedField(priceInput, result.price, generatedPrice);
+        }
         generatedImageUrl = fillGeneratedField(imageInput, result.imageUrl, generatedImageUrl);
         imagePreviewUpdates.get(imageInput)?.();
         setStatus(

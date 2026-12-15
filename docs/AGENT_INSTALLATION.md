@@ -200,7 +200,7 @@ npm run setup:check -- --before-login
 ```
 
 Require no pending migrations, readable member/wishlist/invitation tables including
-`members.first_signed_in_at`, and the intended D1
+`members.first_signed_in_at`, the initial `family_settings` currency row, and the intended D1
 UUID on every traffic-bearing Worker version. The site should still fail closed before Access
 configuration. That intermediate state is not a completed installation.
 

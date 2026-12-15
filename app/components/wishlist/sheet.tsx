@@ -19,10 +19,12 @@ function focusEditError(form: HTMLFormElement): void {
 
 export function WishlistSheet({
   wishlist,
+  currency,
   eligibleBuyers,
   failedEdit
 }: {
   wishlist: FamilyWishlist;
+  currency: string;
   eligibleBuyers: FamilyWishlist['owner'][];
   failedEdit?: { itemId: string; draft: ProductFormDraft };
 }) {
@@ -104,6 +106,7 @@ export function WishlistSheet({
             <WishlistItemRow
               key={item.id}
               wishlist={wishlist}
+              currency={currency}
               item={item}
               eligibleBuyers={eligibleBuyers}
               initialEditDraft={failedEdit?.itemId === item.id ? failedEdit.draft : undefined}

@@ -34,7 +34,7 @@ describe('shared wishlist reservation presentation', () => {
                 productUrl: 'https://example.com/book',
                 imageUrl: null,
                 priceAmountMinor: 1500,
-                priceCurrency: 'GBP',
+                priceCurrency: 'JPY',
                 priority: 'high' as const,
                 reservation
               }
@@ -67,6 +67,7 @@ describe('shared wishlist reservation presentation', () => {
       );
 
       expect(html).toContain('A good book');
+      expect(html).toContain('About JP¥1,500');
       expect(html).toMatch(
         /class="priority priority-high"><svg [^>]*aria-hidden="true"[^>]*>.*?<\/svg> Top wish<\/span>/
       );

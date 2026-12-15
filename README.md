@@ -71,7 +71,7 @@ Cloudflare deployment and data-preservation check; see [the evidence](docs/RELEA
 ## Turn a shopping link into a useful wish
 
 Paste a product link—or share it from a phone or browser—and Family Wishlist can fill in an editable
-product name, picture and GBP price. It reads reliable information published by the shop first; when
+product name, picture and price in your family's currency. It reads details published by the shop first. When
 an ordinary request is blocked or returns only an empty application shell, Cloudflare Browser Run
 can make one rendered-page attempt. When the resulting page is still incomplete, Cloudflare Workers
 AI can help recover a missing name or price and choose the most likely product picture from the page.
@@ -85,7 +85,10 @@ shop shares only limited product information.
 
 The family organiser can prepare someone's wishlist before they first sign in, see who has joined,
 and share a personal invitation through the family's preferred private channel. Top wishes rise to
-the beginning of a list; optional notes, pictures and GBP price guidance make choosing easier.
+the beginning of a list. Optional notes, pictures and rough prices make choosing easier.
+
+The organiser can choose a currency for new prices under **Manage → Family settings**. The default
+is British pounds (GBP). Existing prices keep their original currency, including on shared lists.
 
 Claim a gift, mark it bought or change your mind. Buying something never silently removes the wish:
 its owner decides when it is no longer needed. Core forms work even without client JavaScript.

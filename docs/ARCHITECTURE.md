@@ -213,7 +213,7 @@ items
   id (UUID) PK
   wishlist_id FK
   created_by_member_id FK -> members
-  position, title, notes, product link, image link, price, priority
+  position, title, notes, product link, image link, price_amount_minor, price_currency, priority
        |
        | 1:0..1 (claims.item_id is the primary key)
        v
@@ -223,6 +223,10 @@ claims
   guest_token_hash (canonical sharing-link hash for new guest claims)
   share_link_name (snapshot for guest claims, retained after revocation)
   state: claimed | purchased
+
+family_settings
+  id PK (always 1)
+  currency (three-letter code, initially GBP)
 
 family_invitations
   id (UUID) PK
@@ -264,6 +268,16 @@ shared_image_requester_limits
 Tables are SQLite `STRICT` tables with foreign keys, length/state checks and indexes for wishlist
 ordering and member claims. Externally visible IDs are UUIDs. A new schema change must be a new numbered
 migration; applied migrations are immutable history.
+
+The single `family_settings` row supplies the currency for new prices. The settings action accepts
+one code from the runtime's supported currency list. Its update checks the organiser is still active.
+Each priced wish stores its own currency and an integer amount in that currency's minor units.
+`app/lib/currency.ts` uses the currency's standard fraction digits for input and display.
+Price writes compare the form's currency with the saved item's currency or, for a new price,
+the household setting. The SQL write repeats this check to catch concurrent changes. Clearing a
+price clears both fields. A blank edit cannot clear a price saved in a different currency.
+Changing the setting never rewrites wishes. On a currency conflict, `/add` revalidates its loader
+after the 409 response so the new unit appears without losing the draft or list selections.
 
 Wishlist reads order items by a priority rank (`high`, `normal`, `low`) and then by descending
 creation time. The item expression index mirrors that exact rank expression and includes
@@ -444,8 +458,12 @@ Product import is deliberately staged:
    eBay UK pages get a two-MiB extraction window because their current primary price can follow
    large scripts beyond the general 512-KiB limit; only the primary item price is used, not finance
    offers or recommendations. Standard metadata remains the default for every other site.
-5. If a reliable title or GBP price is still missing and AI is enabled, remove scripts, styles,
-   navigation, site headers and footers, forms, cookie controls, adverts, recommendations, reviews,
+   The lookup checks the form currency against the household setting. Only a matching price can
+   fill the draft. A bare `$` needs a currency code. Distinct symbols such as `CA$` and `US$`
+   must agree with the shop's metadata. No exchange rates are used.
+5. If a reliable title or price in the family currency is still missing and AI is enabled,
+   remove scripts, styles, navigation, site headers and footers, forms, cookie controls, adverts,
+   recommendations, reviews,
    social controls and repeated text. Headings, price-adjacent lines and main product content are
    prioritised, deduplicated and capped at 10,000 characters. If deterministic rules found no image,
    collect at most eight public HTTPS image candidates from that same reduced page, rejecting obvious
@@ -592,7 +610,7 @@ ignored `.wishlist-installation.json` or the build variable `WISHLIST_INSTALLATI
 configuration. The production script rejects a build for a different installation before running
 any remote migration. See [Installation settings](INSTALLATION_CONFIG.md).
 
-The setup sequence verifies the member schema and the actual deployed D1 UUID before first login.
+Before first login, setup checks the member schema, the family currency row and the deployed D1 UUID.
 `setup:access-app` uses the wider `cf` API CLI to provision or verify an exact Worker destination and
 email-code policies. `setup:access` checks that boundary before applying sessions/sharing and
 installing all six runtime settings over Wrangler stdin. The scoped token is not written locally.

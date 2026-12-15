@@ -76,7 +76,7 @@ Any member can choose any family member's list and add, edit or remove an item. 
 - optional notes;
 - an optional HTTP(S) product link;
 - an optional HTTPS product image;
-- optional GBP price guidance; and
+- an optional rough price; and
 - a low, normal or high priority.
 
 The interface should speak in family language (“wish”, “their list”, “your family”), not expose data
@@ -84,6 +84,12 @@ model terms such as “one list per member”.
 
 Wishes are grouped automatically: top wishes first, ordinary wishes next and nice-to-have wishes
 last. Within each group, the newest addition appears first.
+
+Only the organiser can choose the currency for new prices in **Manage → Family settings**.
+The default is GBP. All lists use the same setting, including drafts opened from a shopping link.
+Existing prices keep their currency on edits and shared lists. Clearing a price and saving removes
+its currency, so the next price uses the current family setting. There is no currency conversion.
+If the setting changes while a priced draft is open, ask the member to check the price again.
 
 ### Save something while browsing
 
@@ -202,7 +208,7 @@ agreement rather than an ordinary implementation detail.
   application-level disablement and preservation of the person's wishlist;
 - switching between all family wishlists;
 - adding, editing and deleting items;
-- filling a new wish's name, image and GBP price from a public product link, with a rendered-browser
+- filling a new wish's name, image and matching price from a public product link, with a rendered-browser
   fallback for otherwise unusable pages and optional AI help when the page does not publish reliable
   details;
 - adding a product to one or more family lists from Android’s Share menu, the iPhone/iPad Share Sheet
@@ -234,8 +240,8 @@ The reference project stays delightfully small and family-centred:
 ## AI-assisted product details
 
 Family Wishlist combines product information published by the shop with Workers AI enrichment. When
-standard page data leaves gaps, AI can complete a missing product name or current GBP price from a
-small, cleaned excerpt of the public page. During the same enrichment pass it may also choose the
+standard page data leaves gaps, AI can suggest a product name or a price in the family currency
+from a small, cleaned excerpt of the public page. During the same pass it may also choose the
 most likely product image from a short, validated list found on the page. It cannot invent an image
 address or fetch a different page. The result remains an editable draft: AI never adds a wish or
 changes saved family data by itself.

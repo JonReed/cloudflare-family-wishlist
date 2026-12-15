@@ -75,10 +75,13 @@ not imply that a wish is saved automatically.
 
 Sharing lives on **Manage** for every member. Household administration on that page is visible
 only to the organiser. Below its heading, reuse the **On this page** bar from
-**Add from anywhere**. Show **Sharing links** for everyone and **Family members** and **Add someone**
-for the organiser, so sharing is visible before scrolling. These are ordinary section jump links
-that work without JavaScript. Adding
-someone creates their wishlist immediately; their exact email remains required. Show **Not signed
+**Add from anywhere**. Show **Sharing links** for everyone. The organiser also sees **Family settings**,
+**Family members** and **Add someone**. These ordinary section jump links work without JavaScript.
+In **Family settings**, put the code first so it remains visible on narrow screens. Show the name
+beside it and clear the save confirmation when someone picks another option. Make clear that existing
+prices keep their currency.
+
+Adding someone creates their wishlist immediately. Their exact email remains required. Show **Not signed
 in yet** until their first authenticated visit, keep the optional **Copy sign-in details** control available, and allow
 the organiser to remove access even before that visit. After a successful addition, clear the add
 form, return focus to the name field and show the confirmation beside the form so the organiser can
@@ -140,9 +143,9 @@ access repair stays distinct from the optional message.
 Any admitted member can choose a person, add a wish or open “Edit this wish”. The add form stays in
 reach beside the active list on laptop-sized screens and follows the list on small screens; edit
 forms open in a focused dialog, with inline disclosures as the no-JavaScript fallback. A new wish
-asks for its optional product link first
-so the page can fill the name and GBP price when a shop shares them; the person checks that draft and
-can change every value before adding it. A visible “Fill from link” control keeps this useful without
+asks for its optional product link first so the page can fill the name and price in the family
+currency when a shop shares them. The person checks that draft and can change every value before
+adding it. A visible “Fill from link” control keeps this useful without
 JavaScript, while pasting or leaving the link field triggers the same lookup when enhancement is
 available. When JavaScript is available, adding stays on the working page with a local pending state,
 an error beside the form or a short success confirmation; the successful form clears only after the
@@ -151,6 +154,8 @@ also dismisses any earlier product-lookup feedback so it cannot duplicate the au
 result. The same add remains an ordinary server form and redirect without JavaScript. Adding a wish
 without a link remains supported. Titles, useful buying notes, an
 approximate price and a human description of priority are enough.
+Show the three-letter currency code beside **Rough price** and match the example to its precision.
+On edits, show the saved price's own currency.
 
 Failed product lookups keep their friendly message and manual-entry route. A collapsed **Technical
 details** disclosure below the message shows a safe, selectable troubleshooting summary; **Copy

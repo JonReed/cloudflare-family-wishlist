@@ -3,6 +3,7 @@ import { data, Form, redirect } from 'react-router';
 import { AddFamilyMemberForm } from '../components/add-family-member-form';
 import { FamilyMemberRemoval } from '../components/family-member-removal';
 import { FamilySharing } from '../components/family-sharing';
+import { FamilySettings } from '../components/family-settings';
 import { Icon } from '../components/icon';
 import { FamilyPersonAvatar } from '../components/member-avatar';
 import { PageContents } from '../components/page-contents';
@@ -30,6 +31,7 @@ import {
   type FamilyPerson
 } from '../lib/db/family-members';
 import { ensureMemberForEmail } from '../lib/db/members';
+import { currencyOptions, getFamilyCurrency, setFamilyCurrency } from '../lib/db/family-settings';
 import {
   ensurePublicSharingAccess,
   PublicSharingAccessError
@@ -70,6 +72,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const requestedWishlistId = url.searchParams.get('list');
   return {
     member,
+    settings: isOrganiser ? { currency: await getFamilyCurrency(env.DB), currencyOptions } : null,
     people: isOrganiser ? await listFamilyPeople(env.DB) : [],
     shareableWishlists,
     shareLinks: (await listActiveShareLinks(env.DB, member.id)).map(({ token, ...link }) => ({
@@ -144,6 +147,35 @@ export async function action({ request, context }: Route.ActionArgs) {
               .slice(0, 50)
           },
           { status: 400 }
+        );
+      }
+      throw error;
+    }
+  }
+
+  if (intent === 'save-family-settings') {
+    if (request.method !== 'POST') {
+      return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+    }
+    if (member.role !== 'admin') {
+      return data(
+        { error: 'Only the family organiser can change the currency.', settingsError: true },
+        { status: 403 }
+      );
+    }
+    try {
+      const choices = formData.getAll('currency');
+      const savedCurrency = await setFamilyCurrency(
+        env.DB,
+        member.id,
+        choices.length === 1 && formData.getAll('intent').length === 1 ? choices[0] : null
+      );
+      return { savedCurrency };
+    } catch (error) {
+      if (error instanceof FamilyMemberInputError || error instanceof FamilyAdminRequiredError) {
+        return data(
+          { error: error.message, settingsError: true },
+          { status: error instanceof FamilyAdminRequiredError ? 403 : 400 }
         );
       }
       throw error;
@@ -379,7 +411,10 @@ export default function Family({ loaderData, actionData }: Route.ComponentProps)
   const joinedCount = loaderData.people.filter((person) => person.status === 'joined').length;
   const waitingCount = loaderData.people.length - joinedCount;
   const navigationError =
-    actionData && 'error' in actionData && !('familyShareError' in actionData)
+    actionData &&
+    'error' in actionData &&
+    !('familyShareError' in actionData) &&
+    !('settingsError' in actionData)
       ? actionData.error
       : null;
   const submittedValues = actionData && 'values' in actionData ? actionData.values : undefined;
@@ -414,7 +449,10 @@ export default function Family({ loaderData, actionData }: Route.ComponentProps)
                     { href: '#add-family-member-title', label: 'Add someone' }
                   ]
                 : []),
-              { href: '#family-sharing', label: 'Sharing links' }
+              { href: '#family-sharing', label: 'Sharing links' },
+              ...(loaderData.settings
+                ? [{ href: '#family-settings', label: 'Family settings' }]
+                : [])
             ]}
           />
 
@@ -545,6 +583,16 @@ export default function Family({ loaderData, actionData }: Route.ComponentProps)
                 : undefined
             }
           />
+          {loaderData.settings ? (
+            <FamilySettings
+              {...loaderData.settings}
+              serverResult={
+                actionData && ('settingsError' in actionData || 'savedCurrency' in actionData)
+                  ? actionData
+                  : undefined
+              }
+            />
+          ) : null}
         </section>
       </main>
 

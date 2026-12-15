@@ -8,6 +8,7 @@ import { Icon } from '../components/icon';
 import { WishPriorityLabel } from '../components/wishlist/priority-label';
 import { WishTitle } from '../components/wishlist/wish-title';
 import { cloudflareContext } from '../lib/context';
+import { formatPrice } from '../lib/currency';
 import {
   changeGuestClaim,
   consumeGuestClaimBudget,
@@ -142,10 +143,6 @@ function GuestClaimControls({ item, token }: { item: SharedWishlistItem; token: 
       ) : null}
     </div>
   );
-}
-
-function formatPrice(amountMinor: number, currency: string): string {
-  return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(amountMinor / 100);
 }
 
 function SharedWish({ item, token }: { item: SharedWishlistItem; token: string }) {

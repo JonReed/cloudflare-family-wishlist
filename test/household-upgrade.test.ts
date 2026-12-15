@@ -10,6 +10,7 @@ import {
   prepareFamilyMemberRemoval
 } from '../app/lib/db/family-members';
 import { ensureMemberForEmail } from '../app/lib/db/members';
+import { getFamilyCurrency, setFamilyCurrency } from '../app/lib/db/family-settings';
 import { getSharedWishlist } from '../app/lib/db/shared-wishlists';
 import { listFamilyWishlists } from '../app/lib/db/wishlists';
 
@@ -73,8 +74,8 @@ async function seedOlderHousehold(db: D1Database) {
         .bind(owner.wishlistId, owner.id),
       db
         .prepare(
-          `INSERT INTO items (id, wishlist_id, title, image_url, created_by_member_id)
-           VALUES (?1, ?2, 'Existing wish', 'https://cdn.example.com/gift.webp', ?3)`
+          `INSERT INTO items (id, wishlist_id, title, image_url, created_by_member_id, price_amount_minor, price_currency)
+           VALUES (?1, ?2, 'Existing wish', 'https://cdn.example.com/gift.webp', ?3, 1245, 'GBP')`
         )
         .bind(owner.itemId, owner.wishlistId, admin.id),
       db
@@ -187,7 +188,10 @@ describe('existing household upgrades', () => {
     // The next migration is additive: previous Worker queries and named tokens keep working.
     await applyD1Migrations(db, env.TEST_MIGRATIONS);
     expect(await snapshot(db)).toEqual(afterProvisioning);
+    expect(await getFamilyCurrency(db)).toBe('GBP');
+    await setFamilyCurrency(db, admin.id, 'EUR');
     await applyD1Migrations(db, env.TEST_MIGRATIONS);
+    expect(await getFamilyCurrency(db)).toBe('EUR');
     expect(await snapshot(db)).toEqual(afterProvisioning);
     expect((await db.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
     expect(await db.prepare('PRAGMA quick_check').first()).toEqual({ quick_check: 'ok' });
@@ -200,7 +204,7 @@ describe('existing household upgrades', () => {
     });
     expect(await getSharedWishlist(db, active.token)).toMatchObject({
       id: active.wishlistId,
-      items: [{ id: active.itemId }]
+      items: [{ id: active.itemId, priceAmountMinor: 1245, priceCurrency: 'GBP' }]
     });
     for (const token of extraTokens) {
       expect(await getSharedWishlist(db, token)).toMatchObject({

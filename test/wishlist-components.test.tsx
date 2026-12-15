@@ -40,6 +40,7 @@ function rowHtml(
         <ul>
           <WishlistItemRow
             wishlist={wishlist}
+            currency="GBP"
             item={item}
             eligibleBuyers={eligibleBuyers}
             wasJustEdited={wasJustEdited}
@@ -57,6 +58,15 @@ function rowHtml(
 }
 
 describe('extracted wishlist components', () => {
+  it('uses the saved currency and its precision on the row and edit form', () => {
+    const html = rowHtml({ ...ownItem, priceAmountMinor: 1800, priceCurrency: 'JPY' });
+    expect(html).toContain('About JP¥1,800');
+    expect(html).toContain('Rough price (JPY)');
+    expect(html).toContain('name="priceCurrency" value="JPY"');
+    expect(html).toContain('value="1800"');
+    expect(html).not.toContain('£');
+  });
+
   it('retains the full saved title and a labelled disclosure for progressive truncation', () => {
     const title = 'A very detailed product name with size, colour and edition information '.repeat(
       2
@@ -280,12 +290,34 @@ describe('extracted wishlist components', () => {
 
   it('preserves add-field hooks and the ordering of priority choices', () => {
     const html = renderToStaticMarkup(
-      <ItemFields formId="add-list" recipientName="you" urlFirst />
+      <ItemFields currency="GBP" formId="add-list" recipientName="you" urlFirst />
     );
     expect(html).toContain('data-product-url');
     expect(html).toContain('data-product-title');
     expect(html.indexOf('value="high"')).toBeLessThan(html.indexOf('value="normal"'));
     expect(html.indexOf('value="normal"')).toBeLessThan(html.indexOf('value="low"'));
+  });
+
+  it('keeps the draft but never copies a stale price into a different currency', () => {
+    const form = new FormData();
+    form.set('title', 'Studio notebook');
+    form.set('price', '12.45');
+    form.set('priceCurrency', 'EUR');
+    const render = (currency: string) =>
+      renderToStaticMarkup(
+        <ItemFields
+          currency={currency}
+          formId="add-list"
+          recipientName="you"
+          urlFirst
+          draft={submittedWishDraft(form)}
+        />
+      );
+    expect(render('EUR')).toContain('value="12.45"');
+    const updated = render('JPY');
+    expect(updated).toContain('value="Studio notebook"');
+    expect(updated).toContain('Rough price (JPY)');
+    expect(updated).not.toContain('12.45');
   });
 
   it('reopens a rejected native edit with the submitted fields while showing the saved wish', () => {
@@ -313,6 +345,7 @@ describe('extracted wishlist components', () => {
       title: 'My wish',
       notes: 'a'.repeat(2000),
       price: '12.40',
+      priceCurrency: 'GBP',
       imageUrl: 'https://shop.example/photo',
       priority: 'low',
       aiAssisted: false

@@ -69,6 +69,25 @@ describe('setup checker', () => {
     expect(result.success).toBe(true);
     expect(result.results).toEqual([]);
   });
+  it('stops before sign-in if the migration ledger is current but the family setting is missing', async () => {
+    const [, result] = await env.DB.batch([
+      env.DB.prepare('DELETE FROM family_settings'),
+      env.DB.prepare(FIRST_LOGIN_SCHEMA_QUERY),
+      env.DB.prepare("INSERT INTO family_settings (id, currency) VALUES (1, 'GBP')")
+    ]);
+    expect(result.results).toEqual([{ problem: 1 }]);
+    await expect(
+      checkSetup(
+        configuration,
+        runner({
+          [`d1 execute DB --remote --json --command ${FIRST_LOGIN_SCHEMA_QUERY}`]: JSON.stringify([
+            result
+          ])
+        }),
+        {}
+      )
+    ).rejects.toThrow('family currency is missing');
+  });
   it('parses comments and trailing commas from wrangler JSONC', () => {
     expect(
       parseSetupConfiguration(`{
@@ -200,7 +219,8 @@ describe('setup checker', () => {
   it.each([
     'no such column: first_signed_in_at',
     'no such table: wishlists',
-    'no such table: family_invitations'
+    'no such table: family_invitations',
+    'no such table: family_settings'
   ])(
     'stops before deployment inspection when first-login readiness fails with %s',
     async (failure) => {

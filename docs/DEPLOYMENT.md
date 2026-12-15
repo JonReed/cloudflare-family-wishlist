@@ -234,7 +234,7 @@ The site deliberately refuses to open until sign-in is configured; do not try to
 npm run setup:check -- --before-login
 ```
 
-**Done when:** the database, migrations, first-login schema and deployed database identity checks pass.
+**Done when** the database, migrations, first-login schema, family currency and deployed database identity checks pass.
 The output will say Access setup is still required. That is expected at this stage.
 
 ## Set up private sign-in
