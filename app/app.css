@@ -1663,18 +1663,160 @@ html.has-action-dialog {
   box-shadow: 0 0 0 3px rgb(40 80 62 / 0.15);
 }
 
-.wish-visibility-select {
+.dropdown {
   position: relative;
   min-width: 0;
+  max-width: 100%;
 }
 
-.wish-visibility-select .ui-icon {
+.dropdown > .form-control {
+  appearance: none;
+  padding-inline-end: 2.2rem;
+  text-align: start;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.dropdown > .dropdown-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dropdown-trigger span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dropdown > .ui-icon {
   position: absolute;
-  top: 50%;
-  right: 0.7rem;
-  color: var(--muted);
+  top: 1.49rem;
+  right: 0.75rem;
+  color: var(--leaf);
   pointer-events: none;
   transform: translateY(-50%);
+}
+
+.dropdown-trigger[aria-expanded='true'] + .ui-icon {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.dropdown > .form-control:hover:enabled {
+  border-color: var(--mint);
+}
+
+.dropdown > .form-control:focus-visible,
+.dropdown > .form-control[aria-expanded='true'] {
+  border-color: var(--leaf);
+  box-shadow: 0 0 0 3px rgb(40 80 62 / 0.14);
+  outline: 1px solid var(--leaf);
+}
+
+.dropdown > .form-control:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.dropdown > input[aria-expanded='true'] {
+  cursor: text;
+}
+
+.dropdown > input::placeholder {
+  color: var(--muted);
+}
+
+.dropdown-list {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 14rem;
+  border: 1px solid rgb(70 65 43 / 0.32);
+  border-radius: 4px;
+  padding: 0.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fffdf7;
+  box-shadow:
+    0 3px 0 rgb(89 61 31 / 0.09),
+    0 10px 25px rgb(54 43 24 / 0.16);
+  color: var(--ink);
+  font: 500 0.94rem/1.35 var(--font-sans);
+  text-align: start;
+  scrollbar-color: var(--mint) transparent;
+  scrollbar-width: thin;
+}
+
+.dropdown-list [role='option'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.6rem 0.7rem;
+  border-radius: 2px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.dropdown-list [aria-selected='true'] {
+  color: var(--leaf-dark);
+  font-weight: 700;
+  background: var(--sage-paper);
+}
+
+.dropdown-list .ui-icon {
+  flex: none;
+  color: var(--leaf);
+  stroke-width: 2.4;
+}
+
+.dropdown-list [aria-disabled='true'] {
+  color: var(--muted);
+  font-style: italic;
+  cursor: default;
+}
+
+.dropdown-list [data-highlight]:not([aria-selected='true']) {
+  background: var(--canvas);
+  box-shadow: inset 3px 0 var(--leaf);
+}
+
+@media (hover: hover) {
+  .dropdown-list [role='option']:not([aria-disabled='true']):hover {
+    background: var(--leaf);
+    color: var(--paper);
+  }
+  .dropdown-list [role='option']:hover .ui-icon {
+    color: currentColor;
+  }
+}
+
+.dropdown-error {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.875rem;
+  color: var(--rust);
+}
+
+@media (forced-colors: active) {
+  .dropdown .ui-icon {
+    stroke: CanvasText;
+  }
+  .dropdown-list [data-highlight] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .dropdown-list [aria-disabled='true'] {
+    color: GrayText;
+  }
+}
+
+.wishlist-targets:not(:has([data-list='other']:checked)) .wish-visibility-field,
+.wishlist-targets:not(:has([data-list='own']:checked)) .own-list-guidance,
+.wish-visibility-field:has(option[value='everyone']:checked) .own-list-guidance,
+.wish-visibility-field:not(:has(option[value='everyone']:checked)) .everyone-guidance {
+  display: none;
 }
 
 .wish-visibility-field {
@@ -1698,44 +1840,26 @@ html.has-action-dialog {
   margin: 0;
 }
 
-.wish-visibility-select select {
-  appearance: none;
-  display: block;
-  max-width: 100%;
+.wish-visibility-choice .dropdown > .form-control {
   min-height: 44px;
-  border: 1px solid rgb(80 68 50 / 0.27);
-  border-radius: 2px;
-  background: var(--paper);
+  field-sizing: content;
+  width: auto;
+  max-width: 100%;
   padding: 0.35rem 2rem 0.35rem 0.65rem;
   color: var(--leaf-dark);
   font-size: 0.86rem;
   font-weight: 700;
-  text-overflow: ellipsis;
-  field-sizing: content;
 }
 
-.wish-visibility-select select:focus-visible {
-  outline: 2px solid var(--leaf);
-  outline-offset: 2px;
+.wish-visibility-choice .dropdown-trigger span {
+  white-space: normal;
 }
 
-@media (forced-colors: active) {
-  .wish-visibility-select select {
-    appearance: auto;
-    padding-right: 0.5rem;
-  }
-
-  .wish-visibility-select .ui-icon {
-    display: none;
-  }
-
-  .wish-visibility-select select:focus-visible {
-    outline: 2px solid Highlight;
-  }
+.wish-visibility-choice .dropdown > .ui-icon {
+  top: 50%;
 }
 
 .wish-visibility-guidance {
-  margin-top: 0.75rem;
   color: var(--muted);
   font-size: 0.75rem;
   line-height: 1.25rem;
@@ -1743,6 +1867,7 @@ html.has-action-dialog {
 
 .wish-visibility-guidance p {
   margin: 0;
+  padding-top: 0.75rem;
 }
 
 .wish-visibility-confirmation {
@@ -3182,10 +3307,6 @@ button:disabled {
 .guest-reservation-dialog form p {
   margin: 0 0 1rem;
   overflow-wrap: anywhere;
-}
-
-.guest-reservation-dialog select:enabled {
-  cursor: pointer;
 }
 
 .cookie-notice {

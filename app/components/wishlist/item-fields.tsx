@@ -1,7 +1,14 @@
 import type { WishlistItem } from '../../lib/db/wishlists';
 import type { ProductFormDraft } from '../../lib/wishlist-form-draft';
+import { Dropdown } from '../dropdown';
 import { ProductImageField } from '../product-image-field';
 import { PriceField } from './price-field';
+
+export const priorityOptions = [
+  { value: 'high', label: 'Top wish' },
+  { value: 'normal', label: 'Would love' },
+  { value: 'low', label: 'Nice to have' }
+] as const;
 
 export function ItemFields({
   item,
@@ -24,19 +31,13 @@ export function ItemFields({
 }) {
   const priorityField = (
     <div>
-      <label htmlFor={`${formId}-priority`} className="form-label">
-        How much would {recipientName} like it?
-      </label>
-      <select
+      <Dropdown
+        label={`How much would ${recipientName} like it?`}
         id={`${formId}-priority`}
         name="priority"
         defaultValue={item?.priority ?? draft?.priority ?? 'normal'}
-        className="form-control"
-      >
-        <option value="high">Top wish</option>
-        <option value="normal">Would love</option>
-        <option value="low">Nice to have</option>
-      </select>
+        options={priorityOptions}
+      />
     </div>
   );
   const urlField = (

@@ -177,7 +177,7 @@ describe('extracted wishlist components', () => {
     expect(surprise).toMatch(/<option value="only-creator" disabled=""[^>]*>Only Alex<\/option>/);
     expect(surprise).toContain('aria-describedby="edit-wish-1-visibility-guidance"');
     expect(surprise).toContain(
-      '<p>Only Alex can make this wish private.</p><p><strong>Everyone</strong> includes Sam and anyone with a shared link.</p>'
+      '<p>Only Alex can make this wish private.</p><p class="everyone-guidance"><strong>Everyone</strong> includes Sam and anyone with a shared link.</p>'
     );
 
     const recipientView = rowHtml({ ...item, addedBy: { ...item.addedBy, isViewer: false } }, true);
@@ -209,12 +209,14 @@ describe('extracted wishlist components', () => {
       false
     );
 
-    expect(html).toContain('<label for="edit-wish-1-visibility" class="form-label">Visible to');
     expect(html).toContain(
-      '<select id="edit-wish-1-visibility" name="visibility" aria-describedby="edit-wish-1-visibility-guidance">'
+      '<label for="edit-wish-1-visibility" class="form-label" id="edit-wish-1-visibility-label">Visible to'
     );
     expect(html).toContain(
-      '<p><strong>Everyone</strong> includes Sam and anyone with a shared link.</p>'
+      '<select id="edit-wish-1-visibility" name="visibility" aria-describedby="edit-wish-1-visibility-guidance" class="form-control">'
+    );
+    expect(html).toContain(
+      '<p class="everyone-guidance"><strong>Everyone</strong> includes Sam and anyone with a shared link.</p>'
     );
     expect(html).toContain('value="except-recipient" selected="">Family except Sam</option>');
     expect(html).toContain('value="only-creator" data-visibility-notice="restrict"');
@@ -224,8 +226,8 @@ describe('extracted wishlist components', () => {
     expect(html.indexOf('name="confirmRestriction"')).toBeLessThan(html.indexOf('Save changes'));
   });
 
-  it.each([undefined, 'only-creator'] as const)(
-    'puts Family except Sam first and preserves a draft audience of %s',
+  it.each([undefined, 'everyone', 'except-recipient', 'only-creator'] as const)(
+    'puts Everyone first without a confirmation and preserves a draft choice of %s',
     (draft) => {
       const html = renderToStaticMarkup(
         <VisibilityField
@@ -241,13 +243,25 @@ describe('extracted wishlist components', () => {
       );
 
       expect(html.match(/<option value="[^"]+"/g)).toEqual([
+        '<option value="everyone"',
         '<option value="except-recipient"',
-        '<option value="only-creator"',
-        '<option value="everyone"'
+        '<option value="only-creator"'
       ]);
-      expect(html).toContain(`value="${draft ?? 'except-recipient'}" selected=""`);
+      expect(html).toContain(`value="${draft ?? 'everyone'}" selected=""`);
+      expect(html).not.toContain('data-visibility-notice');
+      expect(html).not.toContain('name="confirmReveal"');
+      expect(html).not.toContain('name="confirmRestriction"');
     }
   );
+
+  it('defaults to Everyone for copies on other lists without requiring a second step', () => {
+    const html = renderToStaticMarkup(<VisibilityField id="bookmarklet-visibility" />);
+    expect(html).toContain('name="visibility"');
+    expect(html).toContain('value="everyone" selected="">Everyone</option>');
+    expect(html).toContain('>Family except the list owner</option>');
+    expect(html).toContain('>Only you</option>');
+    expect(html).not.toContain('name="confirmReveal"');
+  });
 
   it('offers assignment only for a visible guest reservation with eligible buyers', () => {
     const guestItem: WishlistItem = {

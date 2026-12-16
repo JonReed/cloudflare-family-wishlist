@@ -58,6 +58,7 @@ it('upgrades 0017 without changing old labels, prices or reservations and isolat
     visibilityControl: 'creator',
     claim: { state: 'purchased' }
   });
+  expect(await read(buyer.id)).not.toHaveProperty('visibilityControl');
   const legacyJoin =
     'SELECT items.id FROM items JOIN wishlists ON items.wishlist_id = wishlists.id WHERE items.id = ?1';
   expect(await db.prepare(legacyJoin).bind(id).first('id')).toBe(id);

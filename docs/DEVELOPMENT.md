@@ -269,6 +269,8 @@ after reading the account-specific private handoff and verifying the active Wran
   pills and generic product-spec copy.
 - Use British English and direct family language.
 - Keep semantic HTML, visible labels, keyboard focus and the JavaScript-free form path.
+- Use `Dropdown` for single-choice fields. Only its select should submit a value. If a form sets
+  the select value programmatically, dispatch a bubbling `change` event to update the visible label.
 - Use `InPlaceActionForm` for small mutations that should not navigate. Give every instance a stable,
   resource-specific `actionKey`, show its local pending state, return structured action data so
   React Router revalidates loaders, and render its local error. Keep larger form journeys as ordinary
@@ -315,6 +317,7 @@ after reading the account-specific private handoff and verifying the active Wran
 | `test/in-place-action-form.test.tsx`    | enhanced actions retain a native server-submittable form fallback                    |
 | `test/add-family-member-form.test.tsx`  | family adds retain a native server-submittable form fallback                         |
 | `test/add-wish-form.test.tsx`           | frequent adds retain a native server-submittable form fallback                       |
+| `test/dropdown.test.tsx`                | form fallback, disabled options, search, keyboard navigation and placement           |
 | `test/edit-wish-form.test.tsx`          | item edits retain a native server-submittable form fallback                          |
 | `test/add-route.test.ts`                | multi-list product drafts preserve edits and fill missing pictures                   |
 | `test/bookmarklet.test.ts`              | safe, deployment-specific add-page and bookmarklet construction                      |

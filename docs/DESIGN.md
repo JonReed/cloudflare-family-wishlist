@@ -158,15 +158,25 @@ approximate price and a human description of priority are enough.
 Show the three-letter currency code beside **Rough price** and match the example to its precision.
 On edits, show the saved price's own currency.
 
-Where visibility is available, put a compact native **Visible to** picker below a dashed rule in
-the form footer. Put **Family except [name]** first and select it by default when adding to someone
-else's list. Only show the picker to people who can change the audience. When the organiser
+Use the shared [Dropdown](../app/components/dropdown.tsx) for single choices. A paper menu opens
+above or below the field, with a tick beside the current choice. Keep the menu within the screen
+even in a scrolling dialog. Arrow keys move the highlight, Enter confirms and Escape closes the
+menu without changing the value or closing the dialog. Let people search the long currency list by
+code or name. Keep a labelled, working select for browsers without JavaScript or popover support.
+
+Where visibility is available, put a compact **Visible to** picker below a dashed rule in
+the form footer. Put **Everyone** first and select it for new wishes. For a surprise, offer
+**Family except [name]** and **Only you**. On **Add from anywhere**, show the picker when someone
+else’s list is ticked. If they also select their own list and choose to hide the gift on other
+lists, remind them that their own copy stays visible to everyone.
+Only show the picker to people who can change the audience. When the organiser
 allows other gift-givers to edit the audience, disable the private option for them. Refer to
 “the person who added it” when the creator’s name is hidden. Below the picker, group that line with the explanation
 that **Everyone** includes the recipient and anyone with a shared link. Use 12px text with a 20px
 line height and leave a clear gap before the actions.
-Put the confirmation between the picker and save when revealing a wish to the recipient or narrowing
-its audience. Keep the warning about narrowing independent of reservation status. Beside the title
+New wishes need no confirmation. When editing a saved wish, put the confirmation between the
+picker and save when showing a hidden wish to the recipient or narrowing its audience. Keep the
+warning about narrowing independent of reservation status. Beside the title
 of a restricted wish, put a small **Only you** or **Hidden from [name]** tag that can wrap on smaller
 screens. Show the tag only for restricted wishes. When names are enabled for a wish, use a muted line
 beneath the title on other people’s lists to say who added the wish, including **Added by you** for the viewer’s own

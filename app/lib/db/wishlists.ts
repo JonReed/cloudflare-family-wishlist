@@ -2,6 +2,7 @@ import { parsePrice, priceDigits, priceExample } from '../currency';
 import { getFamilyCurrency } from './family-settings';
 import { normaliseProductImageUrl, normaliseProductUrl } from '../product-url';
 import {
+  DEFAULT_ADD_WISH_VISIBILITY,
   isWishVisibility,
   visibilityNotice,
   WISH_NO_LONGER_VISIBLE,
@@ -179,7 +180,7 @@ function readVisibility(value: unknown): WishVisibility | null {
 function requireVisibilityConfirmation(
   input: ItemInput,
   visibility: WishVisibility,
-  previous?: WishVisibility
+  previous: WishVisibility
 ) {
   const notice = visibilityNotice(previous, visibility);
   if (notice === 'reveal' && input.confirmReveal !== 'yes') {
@@ -401,7 +402,8 @@ export async function createWishlistItems(
   db: D1Database,
   actorMemberId: string,
   wishlistIds: readonly unknown[],
-  input: ItemInput
+  input: ItemInput,
+  visibilityScope: 'all' | 'other-lists' = 'all'
 ): Promise<void> {
   const actorId = requireUuid(actorMemberId, 'The signed-in member');
 
@@ -417,8 +419,7 @@ export async function createWishlistItems(
     ...new Set(wishlistIds.map((wishlistId) => requireUuid(wishlistId, 'The wishlist')))
   ];
   const item = await normaliseItemInput(db, input);
-  const visibility = readVisibility(input.visibility);
-  if (visibility) requireVisibilityConfirmation(input, visibility);
+  const visibility = readVisibility(input.visibility) ?? DEFAULT_ADD_WISH_VISIBILITY;
   const selected = Object.fromEntries(targetWishlistIds.map((id) => [id, crypto.randomUUID()]));
 
   // Recheck the displayed currency in the write, alongside the all-or-nothing list check.
@@ -428,12 +429,12 @@ export async function createWishlistItems(
          SELECT key, value FROM json_each(?1)
        ), targets AS (
          SELECT selected_wishlists.item_id, wishlists.id AS wishlist_id,
-           CASE WHEN owners.id = ?9 THEN 'everyone' ELSE COALESCE(?10, 'only-creator') END AS audience
+           CASE WHEN owners.id = ?9 THEN 'everyone' ELSE ?10 END AS audience
          FROM selected_wishlists
          JOIN wishlists ON wishlists.id = selected_wishlists.wishlist_id
          JOIN members AS owners ON owners.id = wishlists.owner_member_id
          WHERE owners.disabled_at IS NULL
-           AND (owners.id <> ?9 OR ?10 IS NULL OR ?10 = 'everyone')
+           AND (owners.id <> ?9 OR ?10 = 'everyone' OR ?11 = 'other-lists')
        )
        INSERT INTO items (
          id, wishlist_id, restricted_wishlist_id, title, notes, product_url, image_url,
@@ -458,7 +459,8 @@ export async function createWishlistItems(
       item.priceCurrency,
       item.priority,
       actorId,
-      visibility
+      visibility,
+      visibilityScope
     )
     .run();
 

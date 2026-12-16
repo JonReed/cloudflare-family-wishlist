@@ -18,12 +18,16 @@ function clearAddedWishForm(form: HTMLFormElement): void {
     }
   }
 
-  const priority = form.elements.namedItem('priority');
-  if (priority instanceof HTMLSelectElement) priority.value = 'normal';
-  const visibility = form.elements.namedItem('visibility');
-  if (visibility instanceof HTMLSelectElement) visibility.value = DEFAULT_ADD_WISH_VISIBILITY;
-  const confirmation = form.elements.namedItem('confirmReveal');
-  if (confirmation instanceof HTMLInputElement) confirmation.checked = false;
+  for (const [name, value] of [
+    ['priority', 'normal'],
+    ['visibility', DEFAULT_ADD_WISH_VISIBILITY]
+  ]) {
+    const field = form.elements.namedItem(name);
+    if (field instanceof HTMLSelectElement) {
+      field.value = value;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
 
   // Keep the existing dependency-free product helper in sync with the cleared form.
   for (const name of ['productUrl', 'imageUrl']) {

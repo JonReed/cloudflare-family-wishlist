@@ -3,7 +3,7 @@ const WISH_VISIBILITIES = ['only-creator', 'except-recipient', 'everyone'] as co
 
 export type WishVisibility = (typeof WISH_VISIBILITIES)[number];
 
-export const DEFAULT_ADD_WISH_VISIBILITY = 'except-recipient';
+export const DEFAULT_ADD_WISH_VISIBILITY = 'everyone';
 export const WISH_NO_LONGER_VISIBLE = 'That gift is no longer visible to you.';
 
 export function unavailableReservationAction(intent: unknown): string | undefined {
@@ -28,9 +28,9 @@ export function isWishVisibility(value: unknown): value is WishVisibility {
 }
 
 export function visibilityNotice(previous: WishVisibility | undefined, next: WishVisibility) {
-  if (previous === next) return null;
+  if (previous === undefined || previous === next) return null;
   if (next === 'everyone') return 'reveal';
-  if (previous && WISH_VISIBILITIES.indexOf(next) < WISH_VISIBILITIES.indexOf(previous)) {
+  if (WISH_VISIBILITIES.indexOf(next) < WISH_VISIBILITIES.indexOf(previous)) {
     return 'restrict';
   }
   return null;

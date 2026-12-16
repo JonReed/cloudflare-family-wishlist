@@ -461,6 +461,12 @@ manifest link uses `crossorigin="use-credentials"` because Cloudflare Access pro
 too. Family HTML, identity state and wishlist data therefore remain online-only and continue to
 receive `private, no-store`. CSP permits only same-origin workers.
 
+New single and multi-list forms default to `everyone`. Confirmation applies only to changes to
+saved wishes. The `/add` form always submits a visibility choice for other lists, with the actor’s
+own copy always visible to everyone. An older `/add` form without the field promised a private
+copy on other lists, so the action preserves `only-creator` for those copies, including on draft
+retries. Saved wishes keep their stored visibility.
+
 Multi-list adds use one parameter-bound `INSERT … SELECT` statement. A completeness check inside the
 statement suppresses every insert when any selected wishlist no longer exists, avoiding partial saves.
 The wishlist primary key and existing `(wishlist_id, position, created_at)` item index support the

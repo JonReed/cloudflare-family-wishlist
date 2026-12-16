@@ -23,25 +23,27 @@ rough price and priority are optional. High-priority wishes appear first.
 Experiences and homemade gifts belong here just as much as products.
 Press Enter in the wish name to add it. If a field needs correcting, the form keeps your draft.
 
-When you add a gift idea to someone else’s list, look for **Visible to** above **Add to the list**.
+New wishes are visible to **Everyone**, including the person the list belongs to and anyone with a
+sharing link for that list.
 
-- **Family except [name]** is the default. It lets the signed-in family coordinate a surprise for
-  that person.
+For a surprise on someone else’s list, change **Visible to** before saving.
+
+- **Family except [name]** hides the wish from that person and from sharing links.
 - **Only you** keeps the idea to yourself.
-- **Everyone** includes the recipient and people with a sharing link for that list.
 
 Saved wishes with a restricted audience show **Only you** or **Hidden from [name]** beside the title.
 New wishes normally show who added them. Your contributions say **Added by you** on other people’s
 lists. On your list, you only see names for wishes added by others. Older wishes keep their
 original labels. Shared links never show who added a wish.
 
-By default, only the person who added a gift idea can change who sees it. If your organiser
-allows other gift-givers to do this too, they can switch between **Family except [name]** and
-**Everyone** for ideas they can see. Only the person who added an idea can make it private.
+By default, only the person who added a gift idea can change **Visible to**. Your organiser can let
+other family members who can see the idea switch between **Family except [name]** and **Everyone**.
+The person the gift is for can’t change this. Only the person who added it can select **Only you**.
 Wishes you add to your own list stay on **Everyone**.
 
-Confirm before revealing an idea to the recipient or narrowing its audience. A buyer who loses
-access keeps their reservation or purchase and can manage it again when the wish is visible again.
+When editing a saved wish, confirm before showing it to the person it’s for or hiding it from
+anyone. A buyer who loses access keeps their reservation or purchase and can manage it again when
+the wish is visible again.
 Anyone who saw it earlier may still have a copy open.
 
 Long wish names show two lines to keep the list compact. Choose **Show full title** to read the rest,
@@ -57,22 +59,26 @@ finishes. A fetching message explains what is happening. The fields receiving pr
 the save button wait for lookup, but you can write **Anything else to know?**, choose a priority and
 select the family lists to add it to. Choose **Enter details myself** to stop waiting and fill in the
 product fields yourself; a late result will not overwrite your work.
-Wishes added this way to someone else’s list start private. Open a saved wish to change who can see it.
+
+**Add from anywhere** also starts on **Everyone**. If you select someone else’s list, you can
+change **Visible to** for the copies on other people’s lists. Your own copy is always visible to
+everyone. For a surprise, tick just the list of the person it’s for and choose
+**Family except the list owner**.
 
 The **Add from anywhere** page explains the optional phone shortcuts and desktop browser button.
 You can also just copy a link into the wishlist. If a shop blocks lookup or gives incomplete details,
 manual entry still works. Core forms work without JavaScript; automatic background lookup needs it.
 
-## Choose who can share gift ideas
+## Choose who can show or hide gift ideas
 
-The organiser can change these options for the household. Changing a setting leaves each
-wish’s current audience in place.
+If you add headphones to Sam’s list, Sam sees them by default. Only you can hide them from Sam
+or show them again. The organiser can let other family members do this too. Changing the setting
+leaves existing wishes as they are. Ideas marked **Only you** stay private.
 
 1. Open **Manage**.
 2. Choose **Family settings** under **On this page**.
-3. Under **Who can change who sees a gift idea?**, keep **Only the person who added it** or
-   choose **Other gift-givers too**. This also affects existing ideas. Other gift-givers could
-   reveal an idea to its recipient and anyone with a sharing link.
+3. Under **Who can hide a gift idea from the person it’s for?**, choose
+   **Whoever added it (default)** or **Other family members too**.
 4. Under **Show who added new wishes?**, choose **Show names to the family** or **Hide names**.
    This affects wishes added from now on. Existing wishes keep their labels.
 5. Choose **Save wish settings**.
@@ -86,7 +92,8 @@ New prices start in British pounds (GBP). The family organiser can change this f
 
 1. Open **Manage**.
 2. Choose **Family settings** under **On this page**.
-3. Select a **Currency**. The list is ordered by three-letter code, such as EUR for euros.
+3. Select a **Currency** from the list, which is ordered by three-letter code. If you see a search
+   box, type a code or name such as **EUR** or **euro** to narrow the list.
 4. Choose **Save currency**.
 
 **Done when** the confirmation shows your chosen code. You’ll also see it beside **Rough price**

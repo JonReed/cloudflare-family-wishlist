@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FamilyWishlist, WishlistItem } from '../../lib/db/wishlists';
 import { ActionDialog } from '../action-dialog';
+import { Dropdown } from '../dropdown';
 import { InPlaceActionForm } from '../in-place-action-form';
 import { ActionFields, wishlistFormAction } from './form-fields';
 
@@ -85,27 +86,22 @@ export function GuestReservationDialog({
                       Who is buying <strong>{item.title}</strong>?
                     </p>
                     <input type="hidden" name="guestReservedAt" value={reservedAt} />
-                    <label className="form-label" htmlFor={`buyer-${item.id}`}>
-                      Gift buyer
-                    </label>
-                    <select
-                      className="form-control"
+                    <Dropdown
+                      label="Gift buyer"
                       id={`buyer-${item.id}`}
                       name="buyerId"
                       disabled={isPending}
                       required
                       defaultValue=""
-                      data-dialog-initial-focus=""
-                    >
-                      <option value="" disabled>
-                        Choose a family member
-                      </option>
-                      {eligibleBuyers.map((buyer) => (
-                        <option key={buyer.id} value={buyer.id}>
-                          {buyer.displayName}
-                        </option>
-                      ))}
-                    </select>
+                      initialFocus
+                      options={[
+                        { value: '', label: 'Choose a family member', disabled: true },
+                        ...eligibleBuyers.map((buyer) => ({
+                          value: buyer.id,
+                          label: buyer.displayName
+                        }))
+                      ]}
+                    />
                     <div className="form-actions">
                       <button
                         className="button-primary"

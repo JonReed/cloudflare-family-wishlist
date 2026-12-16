@@ -99,11 +99,11 @@ only wishes added by someone else show attribution. Shared links omit attributio
 
 ### Keep a gift idea private
 
-On someone else's list, **Visible to** defaults to **Family except [name]** so the signed-in family
-can coordinate the idea while keeping it from the recipient. Choose **Only you** to keep it to
-yourself. **Everyone** includes the recipient and makes the wish visible on any sharing links for
-that list.
-Wishes added to your own list and wishes from before this feature start visible to everyone.
+New wishes default to **Everyone** on every list. The person the gift is for and anyone with
+a sharing link for the list can see the wish. Adding a wish needs no extra confirmation.
+For a surprise on someone else’s list, choose **Family except [name]** to hide it from them and
+from shared links, or **Only you** to keep it to yourself. Your own wishes stay on **Everyone**.
+Existing wishes keep their saved visibility.
 
 By default, only the person who added an idea can change who sees it. In **Family settings**, the
 organiser can allow other gift-givers to switch between **Family except [name]** and **Everyone**
@@ -132,8 +132,9 @@ does not need a hard-coded hostname.
 
 Adding to several lists creates an independent wish on each list. The operation is all-or-nothing: a
 stale or missing list must not leave only some of the selected lists updated.
-Copies start private on other people's lists and visible to everyone on your own. Change each
-copy's visibility from the saved wish.
+Copies default to **Everyone**. When another list is selected, **Visible to** applies to each
+copy on other people’s lists. Your own copy stays on **Everyone**. You can edit each copy separately
+after saving.
 
 ### Coordinate a gift
 

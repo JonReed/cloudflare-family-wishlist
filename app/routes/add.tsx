@@ -7,7 +7,10 @@ import {
 } from 'react-router';
 
 import { DefaultAddWishSubmit } from '../components/wishlist/form-fields';
+import { Dropdown } from '../components/dropdown';
+import { priorityOptions } from '../components/wishlist/item-fields';
 import { PriceField } from '../components/wishlist/price-field';
+import { VisibilityField } from '../components/wishlist/visibility-field';
 import { ProductImageField } from '../components/product-image-field';
 import { SiteFooter } from '../components/site-footer';
 import { SiteHeader } from '../components/site-header';
@@ -107,6 +110,9 @@ export async function action({ request, context }: Route.ActionArgs) {
     organiserEmailForRequest(env, identity.email)
   );
   const formData = await request.formData();
+  // Older /add tabs promised that copies on other people's lists would stay private.
+  // Preserve that choice through lookups and failed submissions as well as saves.
+  if (!formData.has('visibility')) formData.set('visibility', 'only-creator');
   const wishlistIds = selectedWishlistIds(formData);
   const intents = formData.getAll('intent');
   const intent = intents.length === 1 ? intents[0] : null;
@@ -140,7 +146,15 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (intent !== 'add-wish') {
       throw new WishlistInputError('Choose whether to fill in the details or add the wish.');
     }
-    await createWishlistItems(env.DB, member.id, wishlistIds, itemInput(formData));
+    const choices = formData.getAll('visibility');
+    if (choices.length !== 1) throw new WishlistInputError('Choose who can see this wish.');
+    await createWishlistItems(
+      env.DB,
+      member.id,
+      wishlistIds,
+      { ...itemInput(formData), visibility: choices[0] },
+      'other-lists'
+    );
     const firstWishlistId = wishlistIds.find((value): value is string => typeof value === 'string');
 
     return redirect(
@@ -304,28 +318,18 @@ export default function AddWish({ loaderData, actionData }: Route.ComponentProps
                 lookup
               />
               <div>
-                <label htmlFor="bookmarklet-priority" className="form-label">
-                  How much is it wanted?
-                </label>
-                <select
+                <Dropdown
+                  label="How much is it wanted?"
                   id="bookmarklet-priority"
                   name="priority"
                   defaultValue={draft.priority}
-                  className="form-control"
-                >
-                  <option value="high">Top wish</option>
-                  <option value="normal">Would love it</option>
-                  <option value="low">Nice to have</option>
-                </select>
+                  options={priorityOptions}
+                />
               </div>
             </div>
 
-            <fieldset className="border border-[color:var(--line)] bg-[color:var(--warm-white)] p-5">
+            <fieldset className="wishlist-targets border border-[color:var(--line)] bg-[color:var(--warm-white)] p-5">
               <legend className="px-2 text-sm font-extrabold">Whose lists should it go on?</legend>
-              <p className="wish-audience">
-                Wishes added to someone else’s list are visible only to you. You can change who sees
-                them from the saved wish.
-              </p>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 {wishlists.map((wishlist) => (
                   <label
@@ -335,6 +339,7 @@ export default function AddWish({ loaderData, actionData }: Route.ComponentProps
                     <input
                       type="checkbox"
                       name="targetWishlistIds"
+                      data-list={wishlist.isOwn ? 'own' : 'other'}
                       value={wishlist.id}
                       defaultChecked={
                         actionData
@@ -350,6 +355,7 @@ export default function AddWish({ loaderData, actionData }: Route.ComponentProps
                   </label>
                 ))}
               </div>
+              <VisibilityField id="bookmarklet-visibility" draft={draft.visibility} />
             </fieldset>
 
             <div className="flex flex-wrap gap-3">

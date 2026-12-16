@@ -147,7 +147,7 @@ describe('wishlist service', () => {
     expect(view[0]?.items).toEqual([]);
   });
 
-  it('adds the same wish to several selected family lists', async () => {
+  it('defaults to Everyone for both your own and other selected lists', async () => {
     const alex = await createMember('alex@example.com');
     const robin = await createMember('robin@example.com');
 
@@ -172,10 +172,14 @@ describe('wishlist service', () => {
       true
     );
     expect(view[0]?.items[0]?.id).not.toBe(view[1]?.items[0]?.id);
-    expect(view.map((list) => list.items[0]?.visibility)).toEqual(['everyone', 'only-creator']);
-    expect((await listFamilyWishlists(env.DB, robin.id)).find((list) => list.isOwn)?.items).toEqual(
-      []
-    );
+    expect(view.map((list) => list.items[0]?.visibility)).toEqual(['everyone', 'everyone']);
+    const received = (await listFamilyWishlists(env.DB, robin.id)).find(
+      (list) => list.isOwn
+    )?.items;
+    expect(received).toMatchObject([
+      { title: 'Board game', visibility: 'everyone', claimVisibility: 'hidden' }
+    ]);
+    expect(received?.[0]).not.toHaveProperty('claim');
   });
 
   it('adds nothing when any selected family list no longer exists', async () => {
@@ -228,7 +232,10 @@ describe('wishlist service', () => {
         (list) => list.id === recipient.wishlistId
       );
     const gift = itemInput({ title: 'Secret gift' });
-    await createWishlistItem(env.DB, creator.id, recipient.wishlistId, gift);
+    await createWishlistItem(env.DB, creator.id, recipient.wishlistId, {
+      ...gift,
+      visibility: 'only-creator'
+    });
     const item = (await read(creator.id))?.items[0];
     if (!item) throw new Error('Expected gift idea');
     expect(item).toMatchObject({ visibility: 'only-creator', addedBy: { isViewer: true } });
@@ -352,13 +359,7 @@ describe('wishlist service', () => {
       'Group'
     );
     const gift = itemInput({ title: 'Guest gift', visibility: 'everyone' });
-    await expect(
-      createWishlistItem(env.DB, creator.id, recipient.wishlistId, gift)
-    ).rejects.toThrow('confirm');
-    await createWishlistItem(env.DB, creator.id, recipient.wishlistId, {
-      ...gift,
-      confirmReveal: 'yes'
-    });
+    await createWishlistItem(env.DB, creator.id, recipient.wishlistId, gift);
     const item = (await getSharedWishlists(env.DB, guestLink))[0]?.items[0];
     if (!item) throw new Error('Expected shared gift');
     expect(item).not.toHaveProperty('addedBy');
@@ -405,6 +406,14 @@ describe('wishlist service', () => {
         itemInput({ visibility: 'friends' })
       )
     ).rejects.toThrow('who can see');
+    await expect(
+      createWishlistItem(
+        env.DB,
+        recipient.id,
+        recipient.wishlistId,
+        itemInput({ visibility: 'only-creator' })
+      )
+    ).rejects.toThrow('wishlist');
     await createWishlistItem(env.DB, recipient.id, recipient.wishlistId, itemInput());
     const item = (await listFamilyWishlists(env.DB, recipient.id))[0]?.items[0];
     if (!item) throw new Error('Expected recipient-authored wish');

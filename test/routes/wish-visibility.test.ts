@@ -46,8 +46,16 @@ function formArgs(email: string, body: URLSearchParams, path = '/') {
   return { context, request, params: {}, url, pattern: path };
 }
 
-it('enforces privacy when submitting native forms, editing a visible wish and switching organiser policy', async () => {
+async function household() {
   const db = env.DB;
+  await db.batch([
+    db.prepare('DELETE FROM wishlist_share_links'),
+    db.prepare('DELETE FROM claims'),
+    db.prepare('DELETE FROM items'),
+    db.prepare('DELETE FROM wishlists'),
+    db.prepare('DELETE FROM family_invitations'),
+    db.prepare('DELETE FROM members')
+  ]);
   const author = await ensureMemberForEmail(db, organiser, organiser);
   const recipient = await inviteAndProvisionMember(db, author, 'sam@example.com');
   const buyer = await inviteAndProvisionMember(db, author, 'pat@example.com');
@@ -56,6 +64,11 @@ it('enforces privacy when submitting native forms, editing a visible wish and sw
   await setFamilyCurrency(db, author.id, 'JPY');
   const read = async (viewer: string) =>
     (await listFamilyWishlists(db, viewer)).find((list) => list.id === wishlistId)?.items ?? [];
+  return { db, author, recipient, buyer, wishlistId, link, read };
+}
+
+it('enforces privacy when submitting native forms, editing a visible wish and switching organiser policy', async () => {
+  const { db, author, recipient, buyer, wishlistId, link, read } = await household();
   const form = new URLSearchParams({
     ...wish,
     wishlistId,
@@ -134,21 +147,89 @@ it('enforces privacy when submitting native forms, editing a visible wish and sw
   });
   expect(JSON.stringify(conflict)).not.toContain(item.id);
   expect((await getSharedWishlist(db, link))?.items).toEqual([]);
-  const copies = new URLSearchParams({
+});
+
+it('shows a new wish to the family, its owner and shared links without a reveal confirmation', async () => {
+  const { db, buyer, recipient, wishlistId, link, read } = await household();
+  const form = new URLSearchParams({
     ...wish,
     intent: 'add-wish',
-    title: 'Shop',
     visibility: 'everyone',
-    confirmReveal: 'yes'
+    wishlistId
   });
-  copies.append('targetWishlistIds', wishlistId);
-  copies.append('targetWishlistIds', author.wishlistId);
-  expect(await saveCopies(formArgs(organiser, copies, '/add'))).toMatchObject({ status: 302 });
-  expect((await read(author.id)).find((i) => i.title === 'Shop')).toMatchObject({
-    visibility: 'only-creator'
+  expect(await saveHome(formArgs(organiser, form))).toMatchObject({ status: 302 });
+  const [item] = await read(buyer.id);
+  expect(item).toMatchObject({ title: wish.title, visibility: 'everyone' });
+  await claimWishlistItem(db, buyer.id, item.id);
+  expect(await read(recipient.id)).toMatchObject([{ id: item.id, claimVisibility: 'hidden' }]);
+  expect((await read(recipient.id))[0]).not.toHaveProperty('claim');
+  expect((await getSharedWishlist(db, link))?.items).toMatchObject([{ id: item.id }]);
+  const edit = new URLSearchParams(form);
+  edit.set('intent', 'edit-wish');
+  edit.set('itemId', item.id);
+  edit.set('previousVisibility', 'everyone');
+  edit.set('visibility', 'except-recipient');
+  expect(await saveHome(formArgs(organiser, edit))).toHaveProperty('error');
+  edit.set('confirmRestriction', 'yes');
+  expect(await saveHome(formArgs(organiser, edit))).toMatchObject({ status: 302 });
+  edit.set('visibility', 'everyone');
+  edit.set('previousVisibility', 'except-recipient');
+  expect(await saveHome(formArgs(organiser, edit))).toHaveProperty('error');
+  expect(await read(recipient.id)).toEqual([]);
+  expect((await getSharedWishlist(db, link))?.items).toEqual([]);
+});
+
+it.each([
+  ['everyone', 'everyone', true, true],
+  ['except-recipient', 'except-recipient', false, true],
+  ['only-creator', 'only-creator', false, false],
+  [undefined, 'only-creator', false, false]
+] as const)(
+  'applies the Add from anywhere choice %s to other lists and honours old tabs',
+  async (choice, saved, ownerSees, buyerSees) => {
+    const { db, author, buyer, recipient, wishlistId, link, read } = await household();
+    const copies = new URLSearchParams({
+      ...wish,
+      intent: 'add-wish',
+      title: 'Shop'
+    });
+    if (choice) copies.set('visibility', choice);
+    copies.append('targetWishlistIds', wishlistId);
+    copies.append('targetWishlistIds', author.wishlistId);
+    expect(await saveCopies(formArgs(organiser, copies, '/add'))).toMatchObject({ status: 302 });
+    expect(await read(author.id)).toMatchObject([{ title: 'Shop', visibility: saved }]);
+    expect(await read(buyer.id)).toHaveLength(buyerSees ? 1 : 0);
+    expect(await read(recipient.id)).toHaveLength(ownerSees ? 1 : 0);
+    expect((await getSharedWishlist(db, link))?.items).toHaveLength(ownerSees ? 1 : 0);
+    expect((await listFamilyWishlists(db, author.id))[0].items[0]).toMatchObject({
+      visibility: 'everyone'
+    });
+  }
+);
+
+it('rejects ambiguous or invalid choices on Add from anywhere and preserves private drafts', async () => {
+  const { db, author, recipient } = await household();
+  const form = new URLSearchParams({
+    ...wish,
+    intent: 'add-wish',
+    targetWishlistIds: recipient.wishlistId
   });
-  expect((await read(buyer.id)).find((i) => i.title === 'Shop')).toBeUndefined();
-  expect((await listFamilyWishlists(db, author.id))[0].items[0]).toMatchObject({
-    visibility: 'everyone'
+  const save = () => saveCopies(formArgs(organiser, form, '/add'));
+  form.set('visibility', 'only-creator');
+  form.append('visibility', 'everyone');
+  expect(await save()).toMatchObject({
+    init: { status: 400 },
+    data: { draft: { visibility: 'only-creator' } }
   });
+  form.set('visibility', 'unknown');
+  expect(await save()).toMatchObject({ init: { status: 400 } });
+  form.delete('visibility');
+  form.set('title', '');
+  expect(await save()).toMatchObject({
+    init: { status: 400 },
+    data: { draft: { visibility: 'only-creator' } }
+  });
+  expect((await listFamilyWishlists(db, author.id)).every((list) => list.items.length === 0)).toBe(
+    true
+  );
 });

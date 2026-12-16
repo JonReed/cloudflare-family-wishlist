@@ -6,12 +6,11 @@
 
 <p align="center">
   <strong>For your favourite people.</strong><br>
-  Keep your family's gift ideas together and buying plans secret.<br>
-  A private, open-source home for your family's wishes.
+  A private, open-source wishlist for your family. Share ideas and plan gifts together.
 </p>
 
 <p align="center">
-  <a href="#why-cloudflare-rather-than-a-home-server-or-vps"><img src="docs/assets/runs-on-cloudflare.svg" height="20" alt="Runs on Cloudflare®"></a>
+  <a href="#why-cloudflare"><img src="docs/assets/runs-on-cloudflare.svg" height="20" alt="Runs on Cloudflare®"></a>
   <a href="https://github.com/JonReed/cloudflare-family-wishlist/releases/latest"><img src="https://img.shields.io/github/v/release/JonReed/cloudflare-family-wishlist?style=flat-square&amp;label=release&amp;color=24483E" height="20" alt="Latest stable release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-24483E?style=flat-square" height="20" alt="MIT licence"></a>
 </p>
@@ -20,6 +19,8 @@
   <a href="docs/DEPLOYMENT.md"><strong>Set up your own</strong></a>
   &nbsp;&middot;&nbsp;
   <a href="#install-with-codex">Install with Codex</a>
+  &nbsp;&middot;&nbsp;
+  <a href="docs/USER_GUIDE.md">Family guide</a>
   &nbsp;&middot;&nbsp;
   <a href="https://familywishlist.org/">Website</a>
   &nbsp;&middot;&nbsp;
@@ -30,96 +31,80 @@
   <a href="https://familywishlist.org/"><img src="docs/assets/wishlist-overview.jpg" width="1200" alt="Family Wishlist showing gift-tag family navigation, a paper wishlist and its add form"></a>
 </p>
 
-<p align="center"><sub>The everyday workspace: choose someone, see their wishes and add another without leaving the page.</sub></p>
+## How it works
 
-## Good ideas together. Surprises kept secret.
+Everyone in your family gets a list. A wish only needs a name, whether it’s a book, a homemade cake
+or a day out. Anyone in the family can add to any list and edit or remove wishes they can see.
 
-A wish only needs a name. Save something from any shop, a homemade cake, a day out or help in the
-garden. Each person has one list, and everyone in your invited family can help keep those lists
-useful. Buying plans stay hidden from the person receiving the gift.
+- **Save an idea.** Paste a shop link, use your phone’s Share menu or add a wish by hand. Check the
+  suggested name, picture and price before saving. You can add notes and put favourites first.
+- **Plan a gift.** Choose **I’ll get this** to reserve a wish, then **Mark as bought** when you’ve
+  got it. The family can coordinate without showing reservations or purchases on the recipient’s
+  signed-in list.
+- **Invite guests.** Share one or more lists with friends or relatives. Anyone with the link can
+  reserve gifts without signing in. The link shows which gifts are reserved, even to the recipient.
 
-- **Keep it in the family.** Private, invitation-only sign-in and a wishlist ready for each person.
-- **Save it while you see it.** Add from a shopping link, your phone's Share menu or a browser button.
-- **Make someone's day.** Coordinate gifts without spoiling the surprise or buying the same thing twice.
-- **Let others join the giving.** Share lists with friends or relatives so they can reserve gifts without signing in.
+### Who can see a wish?
 
-Run your own independent installation in your own Cloudflare account. No always-on home server,
-application password database or separate AI account to manage. A normal family deployment is
-designed for the free tier; [hosting allowances and limits](docs/CLOUDFLARE_OPERATIONS.md#what-cloudflare-provides)
-still apply.
+New wishes start on **Everyone**. That includes the person the gift is for, the rest of the family
+and anyone with a sharing link for that list. Wishes you add to your own list stay on **Everyone**.
 
-The app has no advertising or analytics scripts and does not add affiliate codes to shop links.
-Links you paste may already contain tracking parameters; Cloudflare still processes requests to
-host and protect your installation.
+If you’re adding headphones to Sam’s list as a surprise, change **Visible to** before saving.
 
-**Ready for everyday family use.** See the [latest release](https://github.com/JonReed/cloudflare-family-wishlist/releases/latest), with private sign-in,
-shared wishlists, surprise-preserving gifts and public viewing links.
+- **Family except Sam** lets the rest of the family see the headphones. Sam and guests can’t see them.
+- **Only you** keeps the idea to yourself.
 
-Choose how to receive releases:
+By default, only the person who added the idea can show it to Sam or hide it again. Under
+**Manage → Family settings**, the organiser can let other family members do this for wishes they
+can see. **Only you** ideas stay private.
 
-| Update option                                  | What you do                                                                |
-| ---------------------------------------------- | -------------------------------------------------------------------------- |
-| [Automatic updates](docs/AUTOMATIC_UPDATES.md) | Opt in once; your installation checks for tested releases every six hours. |
-| [Manual updates](docs/MANUAL_UPDATES.md)       | Check release notifications and start each update when you are ready.      |
+The organiser can also choose whether new wishes show who added them and set the currency for new
+prices. The default is GBP. Existing prices keep their original currency.
 
-The original standard setup required manual updates: Cloudflare could deploy your repository, but
-publishing an upstream release did not update it. Existing users can keep updating manually or
-[enable automatic updates](docs/UPDATES.md). A separate experimental updater was available
-for some older installations. The current fork updater has passed a live scheduled release,
-Cloudflare deployment and data-preservation check; see [the evidence](docs/RELEASE_READINESS.md#verified-native-scheduled-delivery-3-october-2026).
+See the [family guide](docs/USER_GUIDE.md) for sharing links, invitations and everyday use.
 
-## Turn a shopping link into a useful wish
+## Set up your own
 
-Paste a product link—or share it from a phone or browser—and Family Wishlist can fill in an editable
-product name, picture and price in your family's currency. It reads details published by the shop first. When
-an ordinary request is blocked or returns only an empty application shell, Cloudflare Browser Run
-can make one rendered-page attempt. When the resulting page is still incomplete, Cloudflare Workers
-AI can help recover a missing name or price and choose the most likely product picture from the page.
+Follow the [step-by-step installation guide](docs/DEPLOYMENT.md) or [install with Codex](#install-with-codex).
+You’ll need GitHub and Cloudflare accounts. The guide covers Windows, macOS and Linux. A typical
+household can use Cloudflare’s free plans and the included `workers.dev` address.
 
-Browser Run and Workers AI arrive through the same Cloudflare deployment, with no separate account,
-API key or paid service to configure. The feature is designed to fit within their free allocations.
-Every result remains an editable suggestion, and the dependable manual form is always ready when a
-shop shares only limited product information.
+The organiser adds each person’s email address under **Manage**. Their list is ready before they
+first sign in. The organiser shares the site address privately and Cloudflare Access emails the
+sign-in code. Only invited addresses can sign in.
 
-## Thoughtful details, built in
+### Updates
 
-The family organiser can prepare someone's wishlist before they first sign in, see who has joined,
-and share a personal invitation through the family's preferred private channel. Top wishes rise to
-the beginning of a list. Optional notes, pictures and rough prices make choosing easier.
+Install from `stable` for the [latest tested release](https://github.com/JonReed/cloudflare-family-wishlist/releases/latest).
+Development happens on `main`, so features described here may be ahead of the published release.
 
-On someone else’s list, gift ideas start hidden from the recipient and anyone with a sharing link.
-Pick **Only you** for a private idea or **Everyone** to share it with the recipient too.
-By default, only the person who added an idea can change who sees it. The organiser can let other
-gift-givers change this too and choose whether new wishes show who added them.
+- [Manual updates](docs/MANUAL_UPDATES.md) let you choose when to install a release.
+- [Automatic updates](docs/AUTOMATIC_UPDATES.md) are optional. Once enabled, GitHub schedules a
+  check for new releases every six hours.
 
-The organiser can choose a currency for new prices under **Manage → Family settings**. The default
-is British pounds (GBP). Existing prices keep their original currency, including on shared lists.
+Already running Family Wishlist? [Check your update options](docs/UPDATES.md) before changing
+your setup, especially if you use an older updater.
 
-Claim a gift, mark it bought or change your mind. Buying something never silently removes the wish:
-its owner decides when it is no longer needed. Core forms work even without client JavaScript.
-See the [family user guide](docs/USER_GUIDE.md) for everyday workflows and who can see what.
+## Why Cloudflare?
 
-## Why Cloudflare rather than a home server or VPS?
+Your family runs its own copy in your Cloudflare account. Cloudflare hosts the app and database
+and handles sign-in, so you can leave your home computer switched off. [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)
+provides short-term recovery. Keep [independent backups](docs/BACKUP_RESTORE_UPGRADE.md) too.
 
-You still run your own independent installation. Cloudflare manages the underlying infrastructure,
-so the family does not need an always-on home computer, operating-system maintenance or an exposed
-home network. The app runs on [Cloudflare's global network](https://developers.cloudflare.com/workers/),
-and Access supplies private email-code sign-in without an application password database.
+When you paste a link, the app looks for product details published by the shop. If those are
+missing, [Browser Run](https://developers.cloudflare.com/browser-run/) can load the page and
+[Workers AI](https://developers.cloudflare.com/workers-ai/) can help fill in the gaps. You can
+always enter the details yourself. Prices aren’t converted between currencies.
 
-D1 includes [automatic point-in-time recovery](https://developers.cloudflare.com/d1/reference/time-travel/)—currently seven days on the Free plan—and [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/)
-and [Browser Run](https://developers.cloudflare.com/browser-run/limits/) provide optional product-import help within their free allocations. Hosting, sign-in,
-the database and deployments live in one account. Free plans still have limits; independent database
-exports and tested recovery remain important.
-
-The trade-off is a Cloudflare-specific application, dependent on its availability, policies and data
-processing. This is not an offline or home-server deployment. See the
-[architecture rationale](docs/ARCHITECTURE.md#why-cloudflare) and
-[hosting allowances](docs/CLOUDFLARE_OPERATIONS.md#what-cloudflare-provides).
+Cloudflare processes requests to host and protect the site. The app adds no advertising, analytics
+scripts or affiliate codes. Shop links you paste may already contain tracking parameters.
+See [hosting allowances and limits](docs/CLOUDFLARE_OPERATIONS.md#what-cloudflare-provides) and
+[why the project uses Cloudflare](docs/ARCHITECTURE.md#why-cloudflare).
 
 ## Install with Codex
 
-Use a coding assistant with terminal access and, ideally, browser control. Give it this prompt;
-you should only need to supply household choices and complete private sign-in/consent steps.
+Give this prompt to Codex or another coding assistant with terminal access and, ideally, browser
+control. The repository includes an [installation skill](.agents/skills/wishlist-install/SKILL.md).
 
 ```text
 Install Family Wishlist for my household from the latest tested release at
@@ -129,119 +114,71 @@ wishlist-install skill if supported. Inspect existing setup before creating anyt
 Ask together for the missing Cloudflare account choice, organiser email, desired
 Worker name and automatic/manual update choice. Explain the resources and get my
 approval once, then do the terminal and browser setup yourself within that scope.
-Use the existing setup commands; prefer their explicit-input mode when supported.
+Use the existing setup commands in explicit-input mode where supported.
 Do not ask me to discover resource IDs, edit JSON, interpret API errors or copy
 routine commands between tools. Pause only for choices you cannot infer, missing
 authority, private sign-in/consent/token entry, or checks that need my email code.
 Use free plans and a workers.dev address. Preserve my existing resources and data.
 Verify the deployed app and the chosen update connection. Record progress privately
-so we can resume. Distinguish checks that passed from checks still waiting; do not
-promise that a scheduled update will run immediately.
+so we can resume. Tell me what passed and which checks are still waiting.
 ```
 
-The assistant handles configuration and ID discovery. You still need Cloudflare/GitHub accounts,
-service consent, a scoped token entered privately and email-code sign-in. Setup time depends on
-those steps and cloud builds; this is not an instant or unattended installation.
-
-The [step-by-step guide](docs/DEPLOYMENT.md) also works without an assistant. It includes commands
-for installing Wrangler and the Cloudflare CLI, direct dashboard links, Windows instructions and
-checks after each stage. The setup commands save settings and find Cloudflare IDs for you.
-
-No additional plugin is required. The repository includes an
-[installation skill](.agents/skills/wishlist-install/SKILL.md) for assistants that support skills.
-Keep API tokens and email codes out of chat; enter the scoped token through the command's hidden
-terminal prompt. Choose [automatic](docs/AUTOMATIC_UPDATES.md) or [manual](docs/MANUAL_UPDATES.md)
-updates during setup. Both GitHub options use the same release workflow; only automatic mode runs it on a schedule.
-
-## Stack
-
-- [React Router](https://reactrouter.com/) in full-stack framework mode
-- [Cloudflare Workers](https://developers.cloudflare.com/workers/) and the Cloudflare Vite plugin
-- [Cloudflare D1](https://developers.cloudflare.com/d1/) for SQLite-compatible storage
-- [Cloudflare Browser Run](https://developers.cloudflare.com/browser-run/) for free-tier rendered-page assistance on difficult product pages
-- [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) for free-tier product-detail assistance when ordinary page metadata is incomplete
-- [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) with email one-time PINs and an exact email allow-list
-- TypeScript, React and Tailwind CSS
-- Vitest running in the Cloudflare Workers runtime
-
-## Documentation
-
-- [Set up your own](docs/DEPLOYMENT.md) — one action per step, copyable commands for Windows, macOS
-  and Linux, and checks before first login.
-- [Cloudflare operations](docs/CLOUDFLARE_OPERATIONS.md) — allowances, GitHub deployments and custom domains.
-- [Family user guide](docs/USER_GUIDE.md) — add ideas, coordinate gifts, edit wishes and share a list.
-- [Product model](docs/PRODUCT.md) — who the application serves, core workflows and focused scope.
-- [Architecture](docs/ARCHITECTURE.md) — request lifecycle, data model and privacy boundaries.
-- [Development guide](docs/DEVELOPMENT.md) — local setup, testing and safe change recipes.
-- [Fresh-deployment acceptance](docs/FRESH_DEPLOYMENT_ACCEPTANCE.md) — validate the installation
-  guide safely in disposable Cloudflare resources.
-- [Agent-assisted installation](docs/AGENT_INSTALLATION.md) — a resumable setup checklist for Codex
-  and other assistants, using the same deployment guide and verification commands.
-- [Backup, restore and upgrade](docs/BACKUP_RESTORE_UPGRADE.md) — protect family data, practise
-  recovery and update an installation safely.
-- [Design guide](docs/DESIGN.md) — family-first IA, visual language, copy and accessibility.
-- [Roadmap](docs/ROADMAP.md) — completed phases and remaining release work.
-- [Project stewardship and support](docs/STEWARDSHIP.md) — maintainer, funding, review provenance and
-  optional support.
-
-Agents and automated contributors should begin with [AGENTS.md](AGENTS.md).
+Complete account sign-in and consent yourself. Enter the scoped API token at the hidden terminal
+prompt and email codes on the sign-in page. Keep both out of chat. See the
+[agent installation guide](docs/AGENT_INSTALLATION.md) to resume an interrupted setup.
 
 ## Local development
 
-Requirements:
+Use [Node.js 24](https://nodejs.org/en/download) and npm 11 or newer. Node.js 22.22 or newer is
+also supported. You can run the app locally without Cloudflare credentials.
 
-- Node.js 24 (Node.js 22.22 or newer is supported)
-- npm 11 or newer
+Run each command from the root of your checkout. If a command fails, stop and check the
+[development guide](docs/DEVELOPMENT.md) before retrying that step.
 
-```sh
-npm install
-npm run db:migrate:local
-npm run dev
-```
+1. Install the dependencies.
 
-Useful commands:
+   ```sh
+   npm ci
+   ```
 
-```sh
-npm run format       # format the repository
-npm run lint         # ESLint, with warnings treated as failures
-npm run typecheck    # Worker bindings, route types and TypeScript
-npm run setup:check  # read-only validation of a configured deployment
-npm run test         # tests inside the Workers runtime
-npm run build        # production Worker build
-npm run quality      # complete local/CI quality gate
-```
+   **Done when** npm finishes without an error and the `node_modules` folder exists.
 
-Wrangler creates local Cloudflare state under `.wrangler/`. Development requests to a localhost URL use a fixed local-only identity; production builds always require a valid Cloudflare Access assertion.
+2. Prepare the local database.
 
-See the [development guide](docs/DEVELOPMENT.md) before changing the database, authentication or
-Cloudflare configuration.
+   ```sh
+   npm run db:migrate:local
+   ```
 
-## Deployment model
+   **Done when** Wrangler applies the migrations or reports there are none to apply.
 
-`main` is the development channel and continues to power the reference installation. `stable` is the recommended release channel: publishing a stable GitHub release runs both repository gates and advances it to the tested tagged commit. The first successful release creates the branch. The household updater follows `stable` and Cloudflare deploys the resulting commits. See [Release channels](docs/RELEASES.md) for promotion and verification status. Existing users can choose their [update option](docs/UPDATES.md).
+3. Start the development server.
 
-A normal family installation runs with a free Cloudflare account and the included `workers.dev`
-address; a paid plan and custom domain are optional. The [installation guide](docs/DEPLOYMENT.md) starts before account setup. The
-[operations reference](docs/CLOUDFLARE_OPERATIONS.md#what-cloudflare-provides) covers allowances and
-what happens if a free limit is reached.
+   ```sh
+   npm run dev
+   ```
 
-Configure Cloudflare Access with an **exact email allow-list** before adding family data. One-time PIN
-provides the friendly sign-in method, while exact-email rules keep admission invitation-only.
+   **Done when** the terminal shows a local address. Leave the server running.
 
-The Worker also verifies Access JWTs itself and fails closed if the team domain, application audience or assertion is absent or invalid. Only the explicitly configured initial organiser can create the first member; after one
-additional scoped Cloudflare API token is configured, they can add exact sign-in addresses from the
-**Manage** page without using the Cloudflare dashboard. The application prepares an invitation
-to copy but does not send email itself.
+4. Open that address in your browser.
 
-## Release progress
+   **Done when** your wishlist opens with a local test identity. Wrangler keeps local data in
+   `.wrangler/`, separate from your family’s deployment.
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) for the phased implementation plan.
+## Project documentation
+
+- [Product](docs/PRODUCT.md) and [design](docs/DESIGN.md) cover family workflows, wording and accessibility.
+- [Architecture](docs/ARCHITECTURE.md) explains how React Router, Cloudflare Workers, D1 and Access
+  fit together and where the app enforces privacy.
+- [Development](docs/DEVELOPMENT.md) covers tests, quality checks and common changes.
+  Coding assistants should start with [AGENTS.md](AGENTS.md).
+- [Cloudflare operations](docs/CLOUDFLARE_OPERATIONS.md) covers allowances, deployments and custom domains.
+- [Release channels](docs/RELEASES.md) and [installation checks](docs/FRESH_DEPLOYMENT_ACCEPTANCE.md)
+  explain how to verify a release or a fresh setup.
 
 ## Open source and contributions
 
-This project is MIT licensed, intentionally fork-friendly and guided by a focused maintainer-led
-roadmap. Issues and ideas are welcome, and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to shape a
-proposal for the best fit.
+Family Wishlist is [MIT licensed](LICENSE). Issues and ideas are welcome.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to propose a change.
 
 Thanks to [@b1g0af](https://github.com/b1g0af) for proposing and contributing
 [gift idea visibility and reservation safeguards](https://github.com/JonReed/cloudflare-family-wishlist/pull/2).
@@ -254,8 +191,8 @@ process and optional Buy Me a Coffee link.
 
 Follow the [free installation guide](docs/DEPLOYMENT.md), or ask
 [Furls Digital Ltd for a setup quote](https://familywishlist.org/setup-help/). The software remains
-free and the app and database run in your own Cloudflare account. Paid help covers the work agreed
-in your quote; ongoing maintenance, updates and support are agreed separately.
+free and the app and database run in your own Cloudflare account. The quote covers setup. Ongoing
+maintenance, updates and support are agreed separately.
 
 ## Security
 
@@ -265,7 +202,7 @@ alongside the [release notes](https://github.com/JonReed/cloudflare-family-wishl
 for the version you plan to run. Source reviews are not independent certification or a check of your
 live Cloudflare configuration.
 
-Suspected vulnerabilities have a dedicated private reporting route in [SECURITY.md](SECURITY.md).
+To report a suspected vulnerability privately, follow [SECURITY.md](SECURITY.md).
 
 ---
 
