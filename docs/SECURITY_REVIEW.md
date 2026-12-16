@@ -14,8 +14,9 @@ supply-chain gaps. Those findings were fixed and re-reviewed. A final Daybreak B
 reviewed source. A further release-candidate diff review from `v1.0.0` to `b60c801524e0e3f805504ded8b7bc38e00ed5f00`
 found no concrete plausible vulnerabilities in the changes proposed for v1.1.0.
 
-The [2 December 2026 Daybreak Blue review](#v115-candidate-review) covers the application changes
-since v1.1.4 and records the dependency repairs made while preparing the next release.
+The [v1.1.5 Daybreak Blue review](#v115-candidate-review) covers the changes since v1.1.4.
+The [v1.2.0 candidate review](#v120-candidate-review) covers family settings, wish visibility,
+reservations and the upgrade from v1.1.5.
 
 | Severity | Original | Remaining |
 | -------- | -------: | --------: |
@@ -525,3 +526,35 @@ The final lockfile changes only the two application version entries to 1.1.5.
 Workers-runtime tests, four setup tests, eight updater integration tests and the production build.
 Verification was local. Live Access policies, production D1, deployed headers and delivery of a
 tagged release to another household are outside this review.
+
+## v1.2.0 candidate review
+
+On 16 December 2026, the release review compared v1.1.5
+(`5ad76ea85f6b9aae3ef9a9cd9670a7d4934c8161`) with the application at
+`0bc76981e815332883cdb7be77b633e57680360d`. The checks combined AI-assisted source inspection
+of the changed privacy and upgrade paths, local Workers tests, browser checks and the npm audit.
+The Codex Security scan could not start against this checkout, so there is no automated scan
+report for this release. The release preparation changes only version metadata and documentation.
+
+- Family settings require an active organiser. Writes check the role again in the database.
+  Wish visibility changes check the editor’s permission and the previous audience. A change to
+  the author label setting applies to future wishes.
+- The signed-in owner’s query omits buying plans. Shared links show reservation availability
+  only for wishes set to **Everyone**. Both family and guest reservation writes recheck access,
+  including submissions from a tab opened before a wish was hidden.
+- Local migration tests started at `0016` and `0017` with sample household data. They checked
+  existing prices, author labels, guest and member purchases, repeated migration runs and foreign
+  keys. Restricted wishes stay out of the older Worker’s list joins.
+- A disposable Git household used the v1.1.5 updater to receive both migration files and the
+  application changes, preserving its own workflow and local settings. A second run reported
+  that the household was current.
+
+At the application commit, `npm run quality` passed 697 Workers tests, four setup tests, eight
+updater tests and the production build. The lockfile updates the development dependencies
+`minimatch` to 11.0.13 and `semver` to 6.3.2 and 7.8.6. `npm run audit` reported zero known
+vulnerabilities. Desktop and narrow mobile checks used local sample data in Chrome.
+
+The reference deployment served the reviewed build, had no pending migrations and redirected
+signed-out visitors to Access. The checks did not include a full Access policy audit, a signed-in
+production walkthrough or delivery to another household. The release workflow repeats the quality
+and dependency checks on the tagged commit before advancing `stable`.
