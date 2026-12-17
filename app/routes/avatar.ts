@@ -19,7 +19,10 @@ export async function loader({ context, request, params }: Route.LoaderArgs) {
       identity.email,
       organiserEmailForRequest(env, identity.email)
     );
-    const member = await findMemberAvatarIdentity(env.DB, params.memberId);
+    const member =
+      viewer.id === params.memberId
+        ? viewer
+        : await findMemberAvatarIdentity(env.DB, params.memberId);
     if (!member) return new Response('Picture not found.', { status: 404 });
     if (request.method === 'HEAD') {
       return new Response(null, { headers: { 'Content-Type': 'application/octet-stream' } });

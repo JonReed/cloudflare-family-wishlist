@@ -6,7 +6,7 @@ import type { MemberWithWishlist } from '../lib/db/members';
 export type SiteSection = 'wishlists' | 'add-from-anywhere' | 'family' | 'profile';
 
 type SiteHeaderProps = {
-  member: Pick<MemberWithWishlist, 'id' | 'displayName' | 'role'>;
+  member: Pick<MemberWithWishlist, 'id' | 'displayName' | 'role' | 'avatarVersion'>;
   current: SiteSection;
 };
 

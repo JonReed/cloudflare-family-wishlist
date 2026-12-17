@@ -12,6 +12,7 @@ const ALLOWED_IMAGE_TYPES = new Set([
 ]);
 
 export class RasterImageError extends Error {}
+export class RasterImageNotFoundError extends RasterImageError {}
 
 async function readBoundedImage(response: Response): Promise<ArrayBuffer> {
   const declaredLength = response.headers.get('Content-Length');
@@ -90,6 +91,11 @@ export async function fetchRasterImage(
         }
         imageUrl = redirectedUrl;
         continue;
+      }
+
+      if (response.status === 404 && redirectCount === 0) {
+        await response.body?.cancel();
+        throw new RasterImageNotFoundError('That picture was not found.');
       }
 
       const contentType = response.headers

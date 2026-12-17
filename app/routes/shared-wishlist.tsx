@@ -88,12 +88,17 @@ export async function action({ context, params, request }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
   const token = params.token;
   if (!token) notFound();
-  const wishlists = await getSharedWishlists(env.DB, token);
-  if (!wishlists.length) notFound();
+  try {
+    await consumeGuestClaimBudget(env.DB, token);
+  } catch (error) {
+    if (error instanceof SharedWishlistInputError) notFound();
+    if (error instanceof GuestClaimLimitError)
+      return data({ error: error.message }, { status: 429, headers: { 'Retry-After': '3600' } });
+    throw error;
+  }
   const form = await secured.formData();
   const intent = form.get('intent');
   try {
-    await consumeGuestClaimBudget(env.DB, token);
     const itemId = form.get('itemId');
     if (
       form.getAll('intent').length !== 1 ||
@@ -108,8 +113,6 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       const unavailableAction = unavailableReservationAction(intent);
       return data({ error: error.message, unavailableAction }, { status: 409 });
     }
-    if (error instanceof GuestClaimLimitError)
-      return data({ error: error.message }, { status: 429, headers: { 'Retry-After': '3600' } });
     if (error instanceof SharedWishlistInputError)
       return data({ error: error.message }, { status: 409 });
     throw error;

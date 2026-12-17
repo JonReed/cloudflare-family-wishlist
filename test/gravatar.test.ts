@@ -37,12 +37,30 @@ describe('Gravatar pictures', () => {
     const response = await fetchGravatar(member, fetcher);
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('image/svg+xml');
+    expect(response.headers.get('Cache-Control')).toBe(
+      status === 404 ? 'private, max-age=300' : 'private, no-store'
+    );
+    expect(response.headers.has('X-Member-Avatar')).toBe(status === 404);
     expect(await response.text()).toContain('>JR</text>');
+  });
+
+  it('does not cache an unrelated missing image after a redirect', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(null, { status: 302, headers: { Location: 'https://example.com/other' } })
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    const result = await fetchGravatar(member, fetcher);
+    expect(result.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(result.headers.has('X-Member-Avatar')).toBe(false);
   });
 
   it('uses initials for network failures and rejects remote SVG images', async () => {
     const failingFetch = vi.fn<typeof fetch>().mockRejectedValue(new Error('offline'));
-    expect(await (await fetchGravatar(member, failingFetch)).text()).toContain('>JR</text>');
+    const failed = await fetchGravatar(member, failingFetch);
+    expect(failed.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(await failed.text()).toContain('>JR</text>');
     const svgFetch = vi
       .fn<typeof fetch>()
       .mockResolvedValue(

@@ -223,8 +223,9 @@ When a picture leaves too little room, let the footer span the item content's
 full width; use the available content width rather than only the viewport to choose this layout.
 Give the “See where to find it” shop link a filled evergreen treatment and retain its external-link
 arrow, making the buying route more prominent than list maintenance. Keep it a semantic link, including
-on the shared list. Without JavaScript, the action dropdown and its nested edit/remove disclosures open
-ordinary inline forms. Opening the enhanced editor must
+on the shared list. Without JavaScript, the Edit link opens the selected wish's inline form on a new
+page load. Remove keeps its inline confirmation. With JavaScript, open the editor on demand without
+another request. Opening the enhanced editor must
 not change the position or width of the image, metadata or claim controls above it. With JavaScript,
 saving closes the editor and dropdown, updates the wish in place, shows “Changes saved.” in the footer,
 and returns keyboard focus to “Edit this wish”. Opening an editor clears the previous confirmation.

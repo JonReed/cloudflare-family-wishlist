@@ -45,6 +45,25 @@ describe('SiteHeader', () => {
     expect(after).toContain('src="/avatar/member-1?initials=%C3%89S"');
     expect(after).not.toContain('Élodie Smith');
   });
+  it('refreshes a cached image after an email correction without putting the address in the URL', () => {
+    const render = (avatarVersion: string) =>
+      renderToStaticMarkup(
+        <FamilyPersonAvatar
+          person={{
+            status: 'waiting',
+            id: 'invitation',
+            memberId: 'member',
+            displayName: 'Sam',
+            email: 'private@example.test',
+            invitedAt: '',
+            avatarVersion
+          }}
+        />
+      );
+    expect(render('first')).not.toBe(render('after-correction'));
+    expect(render('after-correction')).not.toContain('private');
+    expect(render('after-correction')).toContain('loading="lazy"');
+  });
   it('keeps admin navigation before the member profile and marks the current page', () => {
     const html = renderToStaticMarkup(
       <SiteHeader

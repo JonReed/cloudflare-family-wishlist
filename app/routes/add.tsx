@@ -22,7 +22,7 @@ import { ProductLookupRateLimitError } from '../lib/db/product-lookups';
 import { ProductDiagnostics } from '../components/product-diagnostics';
 import {
   createWishlistItems,
-  listFamilyWishlists,
+  listWishlistChoices,
   WishlistCurrencyChangedError,
   WishlistInputError
 } from '../lib/db/wishlists';
@@ -75,7 +75,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     organiserEmailForRequest(env, identity.email)
   );
   const [wishlists, currency] = await Promise.all([
-    listFamilyWishlists(env.DB, member.id),
+    listWishlistChoices(env.DB, member.id),
     getFamilyCurrency(env.DB)
   ]);
   const sharedUrl = new URL(request.url).searchParams.get('url') ?? '';

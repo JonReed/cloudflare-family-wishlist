@@ -1,5 +1,5 @@
 import { avatarInitials } from './avatar-initials';
-import { fetchRasterImage, RasterImageError } from './raster-image';
+import { fetchRasterImage, RasterImageError, RasterImageNotFoundError } from './raster-image';
 
 /** Gravatar's identifier stays server-side, rather than appearing in family pages. */
 export async function gravatarUrl(email: string): Promise<string> {
@@ -25,13 +25,16 @@ export async function fetchGravatar(
   member: { email: string; displayName: string },
   fetcher: typeof fetch = fetch
 ): Promise<Response> {
+  let response: Response;
   try {
-    const response = await fetchRasterImage(await gravatarUrl(member.email), fetcher);
-    response.headers.set('X-Member-Avatar', '1');
-    response.headers.set('Cache-Control', 'private, max-age=300');
-    return response;
+    response = await fetchRasterImage(await gravatarUrl(member.email), fetcher);
   } catch (error) {
-    if (error instanceof RasterImageError) return initialsAvatar(member.displayName);
-    throw error;
+    if (!(error instanceof RasterImageError)) throw error;
+    response = initialsAvatar(member.displayName);
+    // Only a direct 404 confirms that this address has no photo.
+    if (!(error instanceof RasterImageNotFoundError)) return response;
   }
+  response.headers.set('X-Member-Avatar', '1');
+  response.headers.set('Cache-Control', 'private, max-age=300');
+  return response;
 }

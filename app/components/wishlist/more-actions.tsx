@@ -11,18 +11,28 @@ export function WishMoreActions({
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
+    const menu = ref.current;
+    if (!menu) return;
     const dismiss = (event: PointerEvent) => {
-      const menu = ref.current;
       if (
-        menu?.open &&
+        menu.open &&
         !menu.querySelector('dialog[open]') &&
         event.target instanceof Node &&
         !menu.contains(event.target)
       )
         menu.open = false;
     };
-    document.addEventListener('pointerdown', dismiss);
-    return () => document.removeEventListener('pointerdown', dismiss);
+    // Only an open menu needs to inspect taps elsewhere on the page.
+    const sync = () => {
+      if (menu.open) document.addEventListener('pointerdown', dismiss);
+      else document.removeEventListener('pointerdown', dismiss);
+    };
+    sync();
+    menu.addEventListener('toggle', sync);
+    return () => {
+      menu.removeEventListener('toggle', sync);
+      document.removeEventListener('pointerdown', dismiss);
+    };
   }, []);
   return (
     <details

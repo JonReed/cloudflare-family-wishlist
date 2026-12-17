@@ -17,6 +17,7 @@ import { ensureMemberForEmail } from '../app/lib/db/members';
 import {
   createWishlistItem,
   claimWishlistItem,
+  getWishlistPage,
   listFamilyWishlists,
   setOwnClaimState
 } from '../app/lib/db/wishlists';
@@ -153,6 +154,29 @@ describe('family member administration', () => {
         role: 'member'
       })
     ]);
+  });
+
+  it('refreshes the same avatar on Manage and Home after a waiting email is corrected', async () => {
+    const { admin, list, correct } = await waitingFixture();
+    const previous = '2024-01-01T00:00:00.000Z';
+    await env.DB.prepare('UPDATE members SET updated_at = ?1 WHERE id = ?2')
+      .bind(previous, list.owner.id)
+      .run();
+    const version = async () =>
+      (await getWishlistPage(env.DB, admin, list.id)).activeWishlist?.owner.avatarVersion;
+    expect(await version()).toBe(previous);
+    const correction = await correct('right@example.com');
+    await activateFamilyInvitation(env.DB, correction.id, crypto.randomUUID());
+    const refreshed = await version();
+    expect(refreshed).toEqual(expect.any(String));
+    expect(refreshed).not.toBe(previous);
+    expect(await listFamilyPeople(env.DB)).toContainEqual(
+      expect.objectContaining({
+        status: 'waiting',
+        memberId: list.owner.id,
+        avatarVersion: refreshed
+      })
+    );
   });
 
   it('corrects an unclaimed invitation without moving its list, wishes or buying plans', async () => {

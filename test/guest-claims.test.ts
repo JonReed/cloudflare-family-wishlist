@@ -453,6 +453,34 @@ describe('link-owned guest reservations', () => {
     expect(await reservation(f.token)).toBe('available');
   });
 
+  it('checks for an enabled shared list before charging the link budget, even with no visible gifts', async () => {
+    const { organiser, owner, giver, token, item } = await fixture({ organiserOwnsList: false });
+    const { token: group } = await createFamilyShareLink(
+      env.DB,
+      organiser.id,
+      [owner.wishlistId, giver.wishlistId],
+      'Friends'
+    );
+    const submit = (link: string) =>
+      action({ ...routeArgs(link), request: request(link, 'claim', item.id) });
+    const disable = (id: string) =>
+      env.DB.prepare("UPDATE members SET disabled_at = datetime('now') WHERE id = ?1")
+        .bind(id)
+        .run();
+    await disable(owner.id);
+    await expect(submit(token)).rejects.toMatchObject({ init: { status: 404 } });
+    expect(await env.DB.prepare('SELECT count(*) FROM guest_claim_limits').first('count(*)')).toBe(
+      0
+    );
+    expect(await submit(group)).toMatchObject({ init: { status: 409 } });
+    await disable(giver.id);
+    await expect(submit(group)).rejects.toMatchObject({ init: { status: 404 } });
+    expect(await env.DB.prepare('SELECT attempts FROM guest_claim_limits').first('attempts')).toBe(
+      1
+    );
+    expect(await env.DB.prepare('SELECT count(*) FROM claims').first('count(*)')).toBe(0);
+  });
+
   it('rejects cross-origin forms, invalid inputs and obsolete recovery actions', async () => {
     const f = await fixture();
     const args = routeArgs(f.token);

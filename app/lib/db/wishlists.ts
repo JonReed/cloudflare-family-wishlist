@@ -1,5 +1,6 @@
 import { parsePrice, priceDigits, priceExample } from '../currency';
 import { getFamilyCurrency } from './family-settings';
+import type { MemberWithWishlist } from './members';
 import { normaliseProductImageUrl, normaliseProductUrl } from '../product-url';
 import {
   DEFAULT_ADD_WISH_VISIBILITY,
@@ -40,13 +41,17 @@ type WishlistItemBase = {
 export type WishlistItem = WishlistItemBase &
   ({ claimVisibility: 'hidden' } | { claimVisibility: 'visible'; claim: ClaimDetails | null });
 
-export type FamilyWishlist = {
+export type WishlistChoice = {
   id: string;
   owner: {
     id: string;
     displayName: string;
+    avatarVersion?: string;
   };
   isOwn: boolean;
+};
+
+export type FamilyWishlist = WishlistChoice & {
   items: WishlistItem[];
 };
 
@@ -64,10 +69,14 @@ export type ItemInput = {
   confirmRestriction?: FormDataEntryValue | null;
 };
 
-type WishlistRow = {
+type WishlistChoiceRow = {
   wishlist_id: string;
   owner_member_id: string;
   owner_display_name: string;
+};
+
+type WishlistRow = WishlistChoiceRow & {
+  avatar_version: string;
   item_id: string | null;
   item_title: string | null;
   item_notes: string | null;
@@ -108,11 +117,26 @@ function visibleWish(viewer: `?${number}`): string {
     OR (items.visibility = 'only-creator' AND items.created_by_member_id = ${viewer}))`;
 }
 
-const LIST_FAMILY_WISHLISTS = `
+const LIST_CHOICES = `
+  SELECT wishlists.id AS wishlist_id, owners.id AS owner_member_id,
+         owners.display_name AS owner_display_name
+  FROM wishlists
+  JOIN members AS owners ON owners.id = wishlists.owner_member_id
+  WHERE owners.disabled_at IS NULL
+    AND EXISTS (SELECT 1 FROM members WHERE id = ?1 AND disabled_at IS NULL)
+  ORDER BY CASE WHEN owners.id = ?1 THEN 0 ELSE 1 END,
+           owners.display_name COLLATE NOCASE, wishlists.id
+`;
+
+// Bind the list ID directly to the indexed expression. Comparing it with
+// wishlists.id in the full join would scan items once for every family member.
+function wishlistQuery(singleList: boolean) {
+  return `
   SELECT
     wishlists.id AS wishlist_id,
     members.id AS owner_member_id,
     members.display_name AS owner_display_name,
+    members.updated_at AS avatar_version,
     items.id AS item_id,
     items.title AS item_title,
     items.notes AS item_notes,
@@ -135,13 +159,14 @@ const LIST_FAMILY_WISHLISTS = `
     COALESCE(claimants.display_name, claims.share_link_name) AS claimed_by_display_name
   FROM wishlists
   INNER JOIN members ON members.id = wishlists.owner_member_id
-  LEFT JOIN items ON ${ITEM_WISHLIST} = wishlists.id AND ${visibleWish('?1')}
+  LEFT JOIN items ON ${ITEM_WISHLIST} = ${singleList ? '?2' : 'wishlists.id'} AND ${visibleWish('?1')}
   LEFT JOIN members AS creators ON creators.id = items.created_by_member_id AND items.show_creator = 1
   LEFT JOIN claims
     ON claims.item_id = items.id
     AND wishlists.owner_member_id <> ?1
   LEFT JOIN members AS claimants ON claimants.id = claims.claimed_by_member_id
   WHERE members.disabled_at IS NULL
+    ${singleList ? 'AND wishlists.id = ?2' : ''}
     AND EXISTS (SELECT 1 FROM members AS viewers WHERE viewers.id = ?1 AND viewers.disabled_at IS NULL)
   ORDER BY
     CASE WHEN wishlists.owner_member_id = ?1 THEN 0 ELSE 1 END,
@@ -154,6 +179,7 @@ const LIST_FAMILY_WISHLISTS = `
     items.created_at DESC,
     items.id DESC
 `;
+}
 
 export class WishlistInputError extends Error {}
 
@@ -316,13 +342,54 @@ async function requireReservationChanged(
   throw new WishlistInputError(message);
 }
 
+function wishlistChoice(row: WishlistChoiceRow, viewerId: string): WishlistChoice {
+  return {
+    id: row.wishlist_id,
+    owner: { id: row.owner_member_id, displayName: row.owner_display_name },
+    isOwn: row.owner_member_id === viewerId
+  };
+}
+
+export async function listWishlistChoices(db: D1Database, viewerMemberId: string) {
+  const viewerId = requireUuid(viewerMemberId, 'The signed-in member');
+  const { results } = await db.prepare(LIST_CHOICES).bind(viewerId).all<WishlistChoiceRow>();
+  return results.map((row) => wishlistChoice(row, viewerId));
+}
+
+/** One round trip for the picker and the selected list, including empty lists. */
+export async function getWishlistPage(
+  db: D1Database,
+  viewer: Pick<MemberWithWishlist, 'id' | 'wishlistId'>,
+  requestedId: string | null
+) {
+  const viewerId = requireUuid(viewer.id, 'The signed-in member');
+  const selected = requestedId && UUID_PATTERN.test(requestedId) ? requestedId : viewer.wishlistId;
+  const detail = db.prepare(wishlistQuery(true));
+  const [directory, list] = await db.batch([
+    db.prepare(LIST_CHOICES).bind(viewerId),
+    detail.bind(viewerId, selected)
+  ]);
+  const wishlists = (directory.results as WishlistChoiceRow[]).map((row) =>
+    wishlistChoice(row, viewerId)
+  );
+  let rows = list.results as WishlistRow[];
+  // A stale link to a removed list must still open the viewer's own list.
+  if (!rows.length && selected !== viewer.wishlistId && wishlists.some((list) => list.isOwn)) {
+    rows = (await detail.bind(viewerId, viewer.wishlistId).all<WishlistRow>()).results;
+  }
+  return { wishlists, activeWishlist: mapWishlists(rows, viewerId)[0] ?? null };
+}
+
 export async function listFamilyWishlists(
   db: D1Database,
   viewerMemberId: string
 ): Promise<FamilyWishlist[]> {
   const viewerId = requireUuid(viewerMemberId, 'The signed-in member');
-  const { results } = await db.prepare(LIST_FAMILY_WISHLISTS).bind(viewerId).all<WishlistRow>();
+  const { results } = await db.prepare(wishlistQuery(false)).bind(viewerId).all<WishlistRow>();
+  return mapWishlists(results, viewerId);
+}
 
+function mapWishlists(results: WishlistRow[], viewerId: string): FamilyWishlist[] {
   const wishlists = new Map<string, FamilyWishlist>();
 
   for (const row of results) {
@@ -330,15 +397,8 @@ export async function listFamilyWishlists(
     let wishlist = wishlists.get(row.wishlist_id);
 
     if (!wishlist) {
-      wishlist = {
-        id: row.wishlist_id,
-        owner: {
-          id: row.owner_member_id,
-          displayName: row.owner_display_name
-        },
-        isOwn,
-        items: []
-      };
+      wishlist = { ...wishlistChoice(row, viewerId), items: [] };
+      wishlist.owner.avatarVersion = row.avatar_version;
       wishlists.set(row.wishlist_id, wishlist);
     }
 

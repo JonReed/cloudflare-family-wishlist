@@ -21,11 +21,13 @@ export function WishlistSheet({
   wishlist,
   currency,
   eligibleBuyers,
+  editingItemId,
   failedEdit
 }: {
   wishlist: FamilyWishlist;
   currency: string;
   eligibleBuyers: FamilyWishlist['owner'][];
+  editingItemId?: string;
   failedEdit?: { itemId: string; draft: ProductFormDraft };
 }) {
   const [lastEditedItemId, setLastEditedItemId] = useState<string | null>(null);
@@ -109,6 +111,7 @@ export function WishlistSheet({
               currency={currency}
               item={item}
               eligibleBuyers={eligibleBuyers}
+              initiallyEditing={(failedEdit?.itemId ?? editingItemId) === item.id}
               initialEditDraft={failedEdit?.itemId === item.id ? failedEdit.draft : undefined}
               wasJustEdited={lastEditedItemId === item.id}
               onItemEdited={handleItemEdited}

@@ -8,6 +8,7 @@ export type MemberWithWishlist = {
   displayName: string;
   role: MemberRole;
   wishlistId: string;
+  avatarVersion?: string;
 };
 
 export class MemberInputError extends Error {}
@@ -41,6 +42,7 @@ type MemberWithWishlistRow = {
   wishlist_id: string;
   disabled_at: string | null;
   first_signed_in_at: string | null;
+  updated_at: string;
 };
 
 const FIND_MEMBER_WITH_WISHLIST = `
@@ -48,6 +50,7 @@ const FIND_MEMBER_WITH_WISHLIST = `
     members.id,
     members.email,
     members.display_name,
+    members.updated_at,
     members.role,
     wishlists.id AS wishlist_id,
     members.disabled_at,
@@ -101,6 +104,7 @@ function mapMember(row: MemberWithWishlistRow): MemberWithWishlist {
     id: row.id,
     email: row.email,
     displayName: row.display_name,
+    avatarVersion: row.updated_at,
     role: row.role,
     wishlistId: row.wishlist_id
   };

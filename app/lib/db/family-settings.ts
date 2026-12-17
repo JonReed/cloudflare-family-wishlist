@@ -38,16 +38,21 @@ export type WishSettings = {
   showNewCreators: 'show' | 'hide';
 };
 
-export async function getWishSettings(db: D1Database): Promise<WishSettings> {
+export async function getFamilySettings(db: D1Database) {
   const settings = await db
     .prepare(
-      `SELECT visibility_editors AS visibilityEditors,
+      `SELECT currency, visibility_editors AS visibilityEditors,
        CASE WHEN show_new_creators = 1 THEN 'show' ELSE 'hide' END AS showNewCreators
      FROM family_settings WHERE id = 1`
     )
-    .first<WishSettings>();
+    .first<WishSettings & { currency: string }>();
   if (!settings) throw new Error('Missing family settings');
-  return settings;
+  const { currency, ...wishSettings } = settings;
+  return { currency, wishSettings };
+}
+
+export async function getWishSettings(db: D1Database): Promise<WishSettings> {
+  return (await getFamilySettings(db)).wishSettings;
 }
 
 export async function setWishSettings(

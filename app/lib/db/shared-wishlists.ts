@@ -122,8 +122,18 @@ export async function shareLookupKey(value: unknown): Promise<string> {
 
 export async function shareLinkTokenHash(db: D1Database, value: unknown): Promise<string> {
   const key = await shareLookupKey(value);
+  // An empty list is still a valid link. Checking the owner here avoids loading
+  // any wishes before a reservation, including for stale or throttled requests.
   const row = await db
-    .prepare(`SELECT token_hash AS tokenHash FROM (${SHARED_LINKS}) LIMIT 1`)
+    .prepare(
+      `SELECT token_hash AS tokenHash FROM (${SHARED_LINKS})
+       WHERE EXISTS (
+         SELECT 1 FROM (${SHARED_WISHLIST_IDS}) AS selected
+         JOIN wishlists ON wishlists.id = selected.wishlist_id
+         JOIN members AS owners ON owners.id = wishlists.owner_member_id
+         WHERE owners.disabled_at IS NULL
+       ) LIMIT 1`
+    )
     .bind(key)
     .first<{ tokenHash: string }>();
   if (!row) throw new SharedWishlistInputError('The sharing link is invalid.');
@@ -418,13 +428,17 @@ export async function listActiveShareLinks(
   db: D1Database,
   actorMemberId: string
 ): Promise<ActiveFamilyShareLink[]> {
+  return (await getSharingOverview(db, actorMemberId)).shareLinks;
+}
+
+export async function getSharingOverview(db: D1Database, actorMemberId: string) {
   const [groups, singles, visibleWishlists] = await Promise.all([
     listActiveFamilyShareLinks(db, actorMemberId),
     listActiveWishlistShareLinks(db, actorMemberId),
     listShareableWishlists(db, actorMemberId)
   ]);
   const visibleIds = new Set(visibleWishlists.map((wishlist) => wishlist.id));
-  return [
+  const shareLinks = [
     ...groups.map((link) => ({
       ...link,
       wishlists: link.wishlists.filter((wishlist) => visibleIds.has(wishlist.id))
@@ -440,6 +454,7 @@ export async function listActiveShareLinks(
         : []
     }))
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+  return { shareLinks, shareableWishlists: visibleWishlists };
 }
 
 export async function revokeShareLink(

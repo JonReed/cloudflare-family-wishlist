@@ -32,6 +32,7 @@ export function WishlistItemRow({
   item,
   eligibleBuyers,
   wasJustEdited,
+  initiallyEditing = false,
   initialEditDraft,
   onItemEdited,
   onEditorOpened,
@@ -43,6 +44,7 @@ export function WishlistItemRow({
   item: WishlistItem;
   eligibleBuyers: FamilyWishlist['owner'][];
   wasJustEdited: boolean;
+  initiallyEditing?: boolean;
   initialEditDraft?: ProductFormDraft;
   onItemEdited: (itemId: string, form: HTMLFormElement) => void;
   onEditorOpened: () => void;
@@ -51,6 +53,7 @@ export function WishlistItemRow({
 }) {
   const [editDraft, setEditDraft] = useState(initialEditDraft);
   const formId = `edit-${item.id}`;
+  const showEditor = initiallyEditing || Boolean(initialEditDraft);
   const recipientName = wishlist.isOwn ? 'you' : wishlist.owner.displayName;
   const hasClaimControls = !wishlist.isOwn && item.claimVisibility === 'visible';
   const claim = hasClaimControls ? item.claim : null;
@@ -128,18 +131,20 @@ export function WishlistItemRow({
           <span className="edit-saved-status" role="status" aria-live="polite">
             {wasJustEdited ? 'Changes saved.' : ''}
           </span>
-          <WishMoreActions initiallyOpen={Boolean(initialEditDraft)}>
+          <WishMoreActions initiallyOpen={showEditor}>
             <ActionDialog
               className="edit-panel"
               title="Edit this wish"
               protectDraft
-              initiallyOpen={Boolean(initialEditDraft)}
+              initiallyOpen={showEditor}
+              fallbackHref={`/?list=${encodeURIComponent(wishlist.id)}&edit=${encodeURIComponent(item.id)}#${formId}`}
               onOpen={onEditorOpened}
               onClose={() => setEditDraft(undefined)}
               trigger="Edit this wish"
             >
               {({ close, requestClose, enhanced }) => (
                 <EditWishForm
+                  id={formId}
                   actionKey={`edit-wish:${item.id}`}
                   method="post"
                   action={wishlistFormAction(wishlist.id)}

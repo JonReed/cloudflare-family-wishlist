@@ -2,6 +2,7 @@ import type { MemberRole } from './members';
 
 export type JoinedFamilyMember = {
   status: 'joined';
+  avatarVersion?: string;
   id: string;
   email: string;
   displayName: string;
@@ -11,6 +12,7 @@ export type JoinedFamilyMember = {
 
 export type WaitingFamilyMember = {
   status: 'waiting';
+  avatarVersion?: string;
   id: string;
   email: string;
   displayName: string;
@@ -49,6 +51,7 @@ export type PreparedFamilyInvitation = {
 };
 
 type JoinedFamilyMemberRow = {
+  updated_at: string;
   id: string;
   email: string;
   display_name: string;
@@ -57,6 +60,7 @@ type JoinedFamilyMemberRow = {
 };
 
 type WaitingFamilyMemberRow = {
+  updated_at: string | null;
   id: string;
   email: string;
   display_name: string;
@@ -125,75 +129,75 @@ function normaliseInvitationDisplayName(value: FormDataEntryValue | null): strin
 }
 
 export async function listFamilyPeople(db: D1Database): Promise<FamilyPerson[]> {
-  const [joinedResult, waitingResult, removingResult] = await Promise.all([
-    db
-      .prepare(
-        `SELECT id, email, display_name, role, first_signed_in_at AS created_at
+  // One snapshot prevents a person moving between groups during a first sign-in.
+  const [joinedResult, waitingResult, removingResult] = await db.batch([
+    db.prepare(
+      `SELECT id, email, display_name, role, updated_at, first_signed_in_at AS created_at
        FROM members
        WHERE disabled_at IS NULL AND first_signed_in_at IS NOT NULL
        ORDER BY
          CASE role WHEN 'admin' THEN 0 ELSE 1 END,
          display_name COLLATE NOCASE,
          created_at`
-      )
-      .all<JoinedFamilyMemberRow>(),
-    db
-      .prepare(
-        `SELECT
+    ),
+    db.prepare(
+      `SELECT
          family_invitations.id,
          family_invitations.email,
          family_invitations.display_name,
          family_invitations.created_at,
          family_invitations.status,
-         (SELECT id FROM members WHERE members.email = family_invitations.email COLLATE NOCASE) AS member_id
+         members.id AS member_id,
+         members.updated_at
        FROM family_invitations
+       LEFT JOIN members ON members.email = family_invitations.email COLLATE NOCASE
        WHERE family_invitations.status IN ('active', 'pending', 'cleanup_required')
-       AND NOT EXISTS (
-         SELECT 1
-         FROM members
-         WHERE members.email = family_invitations.email COLLATE NOCASE
-           AND family_invitations.status = 'active'
-           AND (members.first_signed_in_at IS NOT NULL OR members.disabled_at IS NOT NULL)
-       )
+       AND (family_invitations.status <> 'active'
+         OR (members.first_signed_in_at IS NULL AND members.disabled_at IS NULL))
        ORDER BY family_invitations.created_at, family_invitations.display_name COLLATE NOCASE`
-      )
-      .all<WaitingFamilyMemberRow>(),
-    db
-      .prepare(
-        `SELECT members.id, members.email, members.display_name, members.created_at
+    ),
+    db.prepare(
+      `SELECT members.id, members.email, members.display_name, members.created_at
          FROM members
          INNER JOIN family_invitations
            ON family_invitations.email = members.email COLLATE NOCASE
          WHERE members.disabled_at IS NOT NULL
            AND family_invitations.status IN ('active', 'revocation_required')
          ORDER BY members.created_at, members.display_name COLLATE NOCASE`
-      )
-      .all<RemovingFamilyMemberRow>()
+    )
   ]);
 
-  const joined = joinedResult.results.map((row): JoinedFamilyMember => ({
-    status: 'joined',
-    id: row.id,
-    email: row.email,
-    displayName: row.display_name,
-    role: row.role,
-    joinedAt: row.created_at
-  }));
-  const waiting = waitingResult.results.map((row): WaitingFamilyMember | AttentionFamilyMember => ({
-    status: row.status === 'active' ? 'waiting' : 'attention',
-    id: row.id,
-    email: row.email,
-    displayName: row.display_name,
-    invitedAt: row.created_at,
-    memberId: row.member_id
-  }));
-  const removing = removingResult.results.map((row): RemovingFamilyMember => ({
-    status: 'removing',
-    id: row.id,
-    email: row.email,
-    displayName: row.display_name,
-    joinedAt: row.created_at
-  }));
+  const joined = (joinedResult.results as JoinedFamilyMemberRow[]).map(
+    (row): JoinedFamilyMember => ({
+      status: 'joined',
+      avatarVersion: row.updated_at,
+      id: row.id,
+      email: row.email,
+      displayName: row.display_name,
+      role: row.role,
+      joinedAt: row.created_at
+    })
+  );
+  const waiting = (waitingResult.results as WaitingFamilyMemberRow[]).map(
+    (row): WaitingFamilyMember | AttentionFamilyMember => ({
+      status: row.status === 'active' ? 'waiting' : 'attention',
+      ...(row.status === 'active' && row.updated_at ? { avatarVersion: row.updated_at } : {}),
+      id: row.id,
+      email: row.email,
+      displayName: row.display_name,
+      invitedAt: row.created_at,
+      memberId: row.member_id
+    })
+  );
+  const removing = (removingResult.results as RemovingFamilyMemberRow[]).map(
+    (row): RemovingFamilyMember => ({
+      status: 'removing',
+      id: row.id,
+      email: row.email,
+      displayName: row.display_name,
+      joinedAt: row.created_at
+    })
+  );
 
   return [...joined, ...waiting, ...removing];
 }

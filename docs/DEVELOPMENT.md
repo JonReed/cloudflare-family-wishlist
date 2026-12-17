@@ -283,8 +283,10 @@ after reading the account-specific private handoff and verifying the active Wran
   redirect. Clear the draft only after structured success data and keep the product-image helper in
   sync by emitting the same input events as a person clearing the link and picture fields.
 - Wish editors use the same browser-marker pattern. `ActionDialog` progressively enhances native
-  disclosures into modal dialogs, retaining server forms without JavaScript. Keep each fetcher keyed
-  by item ID,
+  disclosures into modal dialogs, retaining server forms without JavaScript. Use `fallbackHref` for
+  the edit link so long lists do not send an unused form for every wish. Only honour `?edit=` for
+  an item visible on the active list. Test the link and invalid drafts with JavaScript disabled.
+  Keep each fetcher keyed by item ID,
   close the editor after a successful revalidation, and restore focus to its trigger with visible
   success feedback so a priority change can safely move the keyed row without losing the keyboard
   position. Failed saves keep the editor open and preserve the draft.

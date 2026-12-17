@@ -26,7 +26,8 @@ function rowHtml(
   isOwn = true,
   wasJustEdited = false,
   eligibleBuyers: FamilyWishlist['owner'][] = [],
-  initialEditDraft?: ReturnType<typeof submittedWishDraft>
+  initialEditDraft?: ReturnType<typeof submittedWishDraft>,
+  initiallyEditing = false
 ) {
   const wishlist: FamilyWishlist = {
     id: 'list-1',
@@ -45,6 +46,7 @@ function rowHtml(
             item={item}
             eligibleBuyers={eligibleBuyers}
             wasJustEdited={wasJustEdited}
+            initiallyEditing={initiallyEditing}
             initialEditDraft={initialEditDraft}
             onItemEdited={vi.fn()}
             onEditorOpened={vi.fn()}
@@ -59,8 +61,23 @@ function rowHtml(
 }
 
 describe('extracted wishlist components', () => {
+  const editingRow = (item: WishlistItem, isOwn = true) =>
+    rowHtml(item, isOwn, false, [], undefined, true);
+
+  it('only renders the detailed form when the edit link is opened', () => {
+    const html = rowHtml(ownItem);
+    expect(html).toContain('href="/?list=list-1&amp;edit=wish-1#edit-wish-1"');
+    expect(html).not.toContain('class="edit-form"');
+    expect(html).not.toContain('name="previousVisibility"');
+    const open = editingRow(ownItem);
+    expect(open).toContain('id="edit-wish-1"');
+    expect(open).toContain('value="edit-wish"');
+    expect(open).toContain('<summary>Edit this wish</summary>');
+    expect(open).toContain('value="A good book"');
+  });
+
   it('uses the saved currency and its precision on the row and edit form', () => {
-    const html = rowHtml({ ...ownItem, priceAmountMinor: 1800, priceCurrency: 'JPY' });
+    const html = editingRow({ ...ownItem, priceAmountMinor: 1800, priceCurrency: 'JPY' });
     expect(html).toContain('About JP¥1,800');
     expect(html).toContain('Rough price (JPY)');
     expect(html).toContain('name="priceCurrency" value="JPY"');
@@ -104,7 +121,7 @@ describe('extracted wishlist components', () => {
 
   it('keeps saved feedback outside the edit control and preserves the external shop link', () => {
     const html = rowHtml({ ...ownItem, productUrl: 'https://example.com/book' }, true, true);
-    expect(html).toContain('<summary>Edit this wish</summary>');
+    expect(html).toContain('>Edit this wish</a>');
     expect(html).toContain('aria-live="polite">Changes saved.</span>');
     expect(html).toContain('href="https://example.com/book" target="_blank" rel="noreferrer"');
     expect(html).toContain('See where to find it');
@@ -117,7 +134,7 @@ describe('extracted wishlist components', () => {
     expect(html).not.toContain('wish-row-bought');
     expect(html).not.toContain('wish-gift-label');
     expect(html).not.toContain('class="priority');
-    expect(html).toContain('value="edit-wish"');
+    expect(html).not.toContain('value="edit-wish"');
     expect(html).toContain('Yes, remove this wish');
     expect(html).toContain('method="post"');
   });
@@ -148,7 +165,7 @@ describe('extracted wishlist components', () => {
       visibilityControl: 'creator' as const,
       addedBy: { displayName: 'Alex', isViewer: true, isWishlistOwner: false }
     };
-    const everyone = rowHtml(item, false);
+    const everyone = editingRow(item, false);
     expect(everyone).not.toContain('class="wish-audience"');
     expect(everyone).toContain('<p class="wish-attribution">Added by you</p>');
     expect(everyone).toContain('>Only you</option>');
@@ -159,7 +176,7 @@ describe('extracted wishlist components', () => {
     );
     expect(privateWish).toContain('<p class="wish-attribution">Added by you</p>');
 
-    const surprise = rowHtml(
+    const surprise = editingRow(
       {
         ...item,
         visibility: 'except-recipient',
@@ -180,7 +197,10 @@ describe('extracted wishlist components', () => {
       '<p>Only Alex can make this wish private.</p><p class="everyone-guidance"><strong>Everyone</strong> includes Sam and anyone with a shared link.</p>'
     );
 
-    const recipientView = rowHtml({ ...item, addedBy: { ...item.addedBy, isViewer: false } }, true);
+    const recipientView = editingRow(
+      { ...item, addedBy: { ...item.addedBy, isViewer: false } },
+      true
+    );
     expect(recipientView).not.toContain('name="visibility"');
     expect(recipientView).toContain('<p class="wish-attribution">Added by Alex</p>');
 
@@ -188,7 +208,7 @@ describe('extracted wishlist components', () => {
       ...ownItem,
       addedBy: { displayName: 'Sam', isViewer: false, isWishlistOwner: true }
     };
-    const otherList = rowHtml(wishlistOwnerWish, false);
+    const otherList = editingRow(wishlistOwnerWish, false);
     expect(otherList).toContain('<p class="wish-attribution">Added by Sam</p>');
     expect(otherList).not.toContain('name="visibility"');
     const ownList = rowHtml({
@@ -199,7 +219,7 @@ describe('extracted wishlist components', () => {
   });
 
   it('keeps the native visibility picker and confirmations in order before saving', () => {
-    const html = rowHtml(
+    const html = editingRow(
       {
         ...ownItem,
         visibility: 'except-recipient',

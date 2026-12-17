@@ -1368,6 +1368,10 @@ html.has-action-dialog {
 }
 
 @media (max-width: 600px) {
+  .edit-panel .form-control {
+    font-size: 1rem;
+  }
+
   .action-dialog:not(.action-dialog-compact) {
     width: calc(100% - 1rem);
     height: calc(100dvh - 1rem);

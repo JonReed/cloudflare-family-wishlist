@@ -3,7 +3,7 @@ import { cloudflareContext, identityContext, organiserEmailForRequest } from '..
 import { getFamilyCurrency } from '../lib/db/family-settings';
 import { ensureMemberForEmail } from '../lib/db/members';
 import {
-  listFamilyWishlists,
+  getWishlistPage,
   listGuestClaimBuyers,
   WishNoLongerVisibleError,
   WishlistInputError,
@@ -46,13 +46,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     identity.email,
     organiserEmailForRequest(env, identity.email)
   );
-  const [wishlists, currency] = await Promise.all([
-    listFamilyWishlists(env.DB, member.id),
+  const params = new URL(request.url).searchParams;
+  const [{ wishlists, activeWishlist }, currency] = await Promise.all([
+    getWishlistPage(env.DB, member, params.get('list')),
     getFamilyCurrency(env.DB)
   ]);
-  const requestedWishlistId = new URL(request.url).searchParams.get('list');
-  const activeWishlist =
-    wishlists.find((wishlist) => wishlist.id === requestedWishlistId) ?? wishlists[0] ?? null;
+  const editId = params.get('edit');
+  const editingItemId =
+    editId && activeWishlist?.items.some((item) => item.id === editId) ? editId : undefined;
   const eligibleBuyers =
     member.role === 'admin' &&
     activeWishlist &&
@@ -62,7 +63,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     )
       ? await listGuestClaimBuyers(env.DB, member.id, activeWishlist.id)
       : [];
-  return { member, wishlists, activeWishlist, eligibleBuyers, currency };
+  return { member, wishlists, activeWishlist, eligibleBuyers, currency, editingItemId };
 }
 
 function formString(formData: FormData, name: string): string {
@@ -248,6 +249,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
                 currency={currency}
                 wishlist={activeWishlist}
                 eligibleBuyers={eligibleBuyers}
+                editingItemId={loaderData.editingItemId}
                 failedEdit={
                   actionData &&
                   'failedEdit' in actionData &&

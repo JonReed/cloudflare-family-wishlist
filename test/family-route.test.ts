@@ -5,10 +5,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cloudflareContext, identityContext, type RuntimeEnv } from '../app/lib/context';
 import { listFamilyPeople } from '../app/lib/db/family-members';
-import { ensureMemberForEmail } from '../app/lib/db/members';
+import { ensureMemberForEmail, type MemberWithWishlist } from '../app/lib/db/members';
 import { action, clientAction } from '../app/routes/family';
 
 const organiserEmail = 'route-admin@example.com';
+
+async function expectReadmittedMember(previous: MemberWithWishlist) {
+  // Reactivation updates the profile timestamp but preserves the account and its list.
+  const avatarVersion = await env.DB.prepare('SELECT updated_at FROM members WHERE id = ?1')
+    .bind(previous.id)
+    .first<string>('updated_at');
+  expect(await ensureMemberForEmail(env.DB, previous.email)).toEqual({
+    ...previous,
+    avatarVersion
+  });
+}
 
 function actionContext(): RouterContextProvider {
   const context = new RouterContextProvider();
@@ -317,7 +328,7 @@ describe('family route', () => {
         if (!(result instanceof Response)) throw new Error('Expected a redirect response');
         expect(result.headers.get('Location')).toBe('/family?added=1');
       }
-      expect(await ensureMemberForEmail(env.DB, member.email)).toEqual(member);
+      await expectReadmittedMember(member);
       const policyRequest = vi.mocked(fetch).mock.calls.at(-1)?.[1];
       expect(policyRequest?.method).toBe('POST');
       if (typeof policyRequest?.body !== 'string') throw new Error('Expected a JSON policy body');
@@ -354,7 +365,7 @@ describe('family route', () => {
     expect(await submitFamilyRequest(addMemberRequest(member.email, true))).toEqual({
       added: true
     });
-    expect(await ensureMemberForEmail(env.DB, member.email)).toEqual(member);
+    await expectReadmittedMember(member);
   });
 
   it.each([true, false])(
@@ -437,7 +448,7 @@ describe('family route', () => {
         expect(repaired.headers.get('Location')).toBe('/family?repaired=1');
         expect(fetcher.mock.calls.map((call) => call[1]?.method)).toEqual(['GET']);
       }
-      expect(await ensureMemberForEmail(env.DB, member.email)).toEqual(member);
+      await expectReadmittedMember(member);
     }
   );
 });

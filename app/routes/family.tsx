@@ -35,9 +35,8 @@ import {
 import { ensureMemberForEmail } from '../lib/db/members';
 import {
   currencyOptions,
-  getFamilyCurrency,
+  getFamilySettings,
   setFamilyCurrency,
-  getWishSettings,
   setWishSettings
 } from '../lib/db/family-settings';
 import {
@@ -46,8 +45,7 @@ import {
 } from '../lib/cloudflare/access-public-sharing';
 import {
   createFamilyShareLink,
-  listActiveShareLinks,
-  listShareableWishlists,
+  getSharingOverview,
   normaliseSharedWishlistIds,
   normaliseWishlistShareLinkName,
   revokeShareLink,
@@ -76,20 +74,18 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   );
   const url = new URL(request.url);
   const isOrganiser = member.role === 'admin';
-  const shareableWishlists = await listShareableWishlists(env.DB, member.id);
+  const [{ shareableWishlists, shareLinks }, settings, people] = await Promise.all([
+    getSharingOverview(env.DB, member.id),
+    isOrganiser ? getFamilySettings(env.DB) : null,
+    isOrganiser ? listFamilyPeople(env.DB) : []
+  ]);
   const requestedWishlistId = url.searchParams.get('list');
   return {
     member,
-    settings: isOrganiser
-      ? {
-          currency: await getFamilyCurrency(env.DB),
-          currencyOptions,
-          wishSettings: await getWishSettings(env.DB)
-        }
-      : null,
-    people: isOrganiser ? await listFamilyPeople(env.DB) : [],
+    settings: settings ? { ...settings, currencyOptions } : null,
+    people,
     shareableWishlists,
-    shareLinks: (await listActiveShareLinks(env.DB, member.id)).map(({ token, ...link }) => ({
+    shareLinks: shareLinks.map(({ token, ...link }) => ({
       ...link,
       shareUrl: new URL(`/shared/${token}`, request.url).toString()
     })),

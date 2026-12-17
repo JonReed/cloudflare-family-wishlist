@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cloudflareContext, identityContext } from '../app/lib/context';
 import { ensureMemberForEmail } from '../app/lib/db/members';
+import { withSecurityHeaders } from '../app/lib/security-headers';
 import { loader } from '../app/routes/avatar';
 import { createAppWorker } from '../workers/app';
 import { inviteAndProvisionMember } from './family-fixtures';
@@ -55,8 +56,10 @@ describe('private member avatars', () => {
       'Jamie Reed'
     );
     const response = await loadAvatar(owner.id);
-    const body = await response.text();
     expect(response.status).toBe(200);
+    const secured = withSecurityHeaders(response, 'nonce');
+    expect(secured.headers.get('Cache-Control')).toBe('private, max-age=300');
+    const body = await secured.text();
     expect(body).toContain('>JR</text>');
     expect(body).not.toContain(owner.email);
     expect(body).not.toContain('gravatar.com');
@@ -111,7 +114,9 @@ describe('private member avatars', () => {
     )
       .bind(viewer.id, Math.floor(now / 60) * 60, Math.floor(now / 86400) * 86400)
       .run();
-    expect((await loadAvatar(viewer.id)).headers.get('Content-Type')).toBe('image/svg+xml');
+    const fallback = withSecurityHeaders(await loadAvatar(viewer.id), 'nonce');
+    expect(fallback.headers.get('Content-Type')).toBe('image/svg+xml');
+    expect(fallback.headers.get('Cache-Control')).toBe('private, no-store');
     expect(fetch).not.toHaveBeenCalled();
   });
 

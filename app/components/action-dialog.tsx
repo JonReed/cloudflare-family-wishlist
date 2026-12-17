@@ -52,6 +52,7 @@ function DialogContent({
 export function ActionDialog({
   trigger,
   triggerClassName,
+  fallbackHref,
   title,
   className,
   compact = false,
@@ -63,6 +64,8 @@ export function ActionDialog({
 }: {
   trigger: ReactNode;
   triggerClassName?: string;
+  /** Load a large server form only when requested, even without JavaScript. */
+  fallbackHref?: string;
   title: string;
   className: string;
   compact?: boolean;
@@ -83,10 +86,10 @@ export function ActionDialog({
   const titleId = useId();
 
   useEffect(() => {
-    if (!open) return;
+    if (!enhanced || !open) return;
     document.documentElement.classList.add('has-action-dialog');
     return () => document.documentElement.classList.remove('has-action-dialog');
-  }, [open]);
+  }, [enhanced, open]);
 
   useEffect(() => {
     if (open || !restoreFocus.current) return;
@@ -126,6 +129,14 @@ export function ActionDialog({
       .querySelector<HTMLElement>('[data-dialog-initial-focus]')
       ?.focus({ preventScroll: true });
   }, []);
+
+  if (!enhanced && fallbackHref && !initiallyOpen) {
+    return (
+      <a className="action-dialog-trigger" href={fallbackHref}>
+        {trigger}
+      </a>
+    );
+  }
 
   if (!enhanced)
     return (

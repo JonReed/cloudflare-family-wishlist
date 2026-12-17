@@ -68,8 +68,9 @@ enforcement cannot disagree.
    `INITIAL_ORGANISER_EMAIL` can bootstrap the first admin. Subsequent member/list pairs are created
    atomically when their exact-email invitation is activated after Access succeeds; unique constraints
    also preserve the legacy first-request path and concurrent-login safety.
-4. The loader requests all family wishlists for the viewer. Their own list sorts first; `?list=` chooses
-   the active list rendered in the document.
+4. Home batches the enabled list directory with the wishes visible on the list selected by `?list=`.
+   The viewer's own list comes first and opens by default, including for invalid or removed lists.
+   The `/add` picker needs only the directory. Neither picker receives wishes or reservations.
 5. Forms post an explicit intent to an action. Before authentication or routing, the Worker requires
    a non-opaque `Origin` that exactly matches the request origin and reads at most 32 KiB of supported
    form data. React Router repeats its own origin check before the action validates the request shape
@@ -91,7 +92,11 @@ enforcement cannot disagree.
    match the public route boundary. It hashes the URL secret and runs a separate D1 query that
    returns availability and only the current sharing link’s own reservation state. It includes validated
    public HTTPS picture addresses for the selected lists; browsers load these directly without
-   further Worker or D1 requests.
+   further Worker or D1 requests. Guest reservation submissions check that the link still covers an
+   enabled list without loading its wishes. The write checks the link, item and audience again.
+
+**Manage** reuses one directory for the sharing form and active links within each request.
+Only the organiser loads the combined settings and the batched family roster.
 
 The organiser-only admission intents in `/family` are the flows that change the Access admission boundary. The action
 validates the organiser role and proposed name/email and writes a non-admitting `pending` invitation
@@ -297,11 +302,10 @@ price clears both fields. A blank edit cannot clear a price saved in a different
 Changing the setting never rewrites wishes. On a currency conflict, `/add` revalidates its loader
 after the 409 response so the new unit appears without losing the draft or list selections.
 
-Wishlist reads order items by a priority rank (`high`, `normal`, `low`) and then by descending
-creation time. The item expression index mirrors that exact rank expression and includes
-`wishlist_id`, `created_at DESC` and `id DESC`, so D1 can search each list's items in the required
-order. The family-wide result may still perform a small outer sort to keep the viewer's list first
-and the remaining family names alphabetical.
+Wishlist reads order items by priority (`high`, `normal`, `low`), then by descending creation time
+and ID. On Home the same selected ID is bound to both `wishlists.id` and the item join's
+`COALESCE(wishlist_id, restricted_wishlist_id)` expression. This lets D1 use
+`items_family_wishlist_idx` to find one list's items before sorting the visible rows.
 
 ## Wish visibility and claim privacy
 
@@ -336,7 +340,7 @@ interpret safely. Refresh forms left open across an update.
 
 The most important boundary is implemented twice in the wishlist service:
 
-1. `LIST_FAMILY_WISHLISTS` joins `claims` only when the wishlist owner is not the current viewer. D1
+1. `wishlistQuery` joins `claims` only when the wishlist owner is not the current viewer. D1
    therefore does not return the owner's claim row to application rendering code.
 2. `WishlistItem` is a discriminated union. Owner items are
    `{ claimVisibility: 'hidden' }` and have no `claim` property; other items explicitly carry a visible
@@ -411,8 +415,9 @@ route resolves an admitted viewer before reading an enabled target member's emai
 from D1. Removed members' avatar URLs return 404 without an upstream fetch. It hashes the trimmed,
 lower-case email with SHA-256 on the server and requests a 160px,
 G-rated Gravatar with `d=404`, following [Gravatar's avatar documentation](https://docs.gravatar.com/sdk/images/).
-Avatar URLs include the displayed initials as a cache version, so a saved name refreshes its fallback
-immediately; the route always derives the image from D1 and ignores those query values. Raw emails
+Avatar URLs include the displayed initials and member update timestamp so name changes and email
+corrections refresh the image. The route ignores those query values and uses the verified member
+for the viewer's own avatar, avoiding another lookup. Raw emails
 and their hashes never enter avatar URLs in HTML or loader data. Gravatar receives the
 email hash from the Worker; it receives no browser cookies, Access assertions, family request headers
 or client referrer. Public sharing routes do not use this endpoint or include photos.
@@ -421,9 +426,9 @@ Avatar GETs use the per-viewer budget in `app/lib/db/avatar-limits.ts` and the b
 `app/lib/raster-image.ts`. The legacy `product_image_fetch_limits` table now counts only avatars.
 Missing, unsupported or unavailable images and an exhausted budget return a locally generated
 initials SVG. Only letters and numbers enter its text; remote SVGs remain rejected. HEAD requests
-verify the member and viewer without an upstream fetch or budget consumption. Successful photos
-have a five-minute private browser cache; fallback responses remain uncached so a new photo can
-appear on refresh. No schema, credentials or external browser image origins are needed.
+verify the member and viewer without an upstream fetch or budget consumption. Browsers can privately
+cache a successful photo or initials from a direct Gravatar 404 for five minutes. Other fallbacks
+remain uncached so the next request can retry. The Manage roster loads avatars lazily.
 
 ## Server-first user interface
 
