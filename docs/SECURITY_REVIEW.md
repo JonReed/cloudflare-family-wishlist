@@ -17,6 +17,8 @@ found no concrete plausible vulnerabilities in the changes proposed for v1.1.0.
 The [v1.1.5 Daybreak Blue review](#v115-candidate-review) covers the changes since v1.1.4.
 The [v1.2.0 candidate review](#v120-candidate-review) covers family settings, wish visibility,
 reservations and the upgrade from v1.1.5.
+The [v1.2.1 candidate review](#v121-candidate-review) covers email corrections before first
+sign-in, session recovery and a development server security update.
 
 | Severity | Original | Remaining |
 | -------- | -------: | --------: |
@@ -558,3 +560,34 @@ The reference deployment served the reviewed build, had no pending migrations an
 signed-out visitors to Access. The checks did not include a full Access policy audit, a signed-in
 production walkthrough or delivery to another household. The release workflow repeats the quality
 and dependency checks on the tagged commit before advancing `stable`.
+
+## v1.2.1 candidate review
+
+On 17 December 2026, the review compared v1.2.0 (`26c5ffb6530ed82c338bae47ba83fc3504551a3d`)
+with the application at `2b22bea5b39053b5492a90b16389e6267c766ce7`. Release preparation changes
+only the package version and documentation. The review combined AI-assisted source inspection,
+local Workers tests and browser checks with fictional members and simulated Access responses.
+
+- Only an active organiser can correct an email. D1 checks the invitation, the original member,
+  first sign-in and the availability of the new address in the transaction. Tests covered stale
+  forms, two simultaneous edits and a first sign-in competing with an edit.
+- The member keeps the same wishlist. Tests checked that an existing reservation survives the
+  correction and stays hidden from the owner. Failures deleting or creating the Access policy
+  or activating the invitation left both addresses unable to open the account until repair.
+- Desktop and narrow mobile checks covered duplicate names, duplicate addresses, corrections
+  with and without JavaScript, removal and an interrupted add. The recovery link reopens Manage
+  without resubmitting the form.
+- The v1.2.0 updater applied the application changes in a disposable local Git repository,
+  preserved the household workflow and settings and reported the second run as current. This
+  update introduces no database migration.
+
+At the application commit, `npm run quality` passed 710 Workers tests, four setup tests, eight
+updater tests and the production build. The audit initially flagged the
+[Vite development server advisory](https://github.com/advisories/GHSA-p4f5-76q4-ffq7).
+After updating Vite to 8.3.7 and Rolldown to 1.2.19, `npm run audit` reported zero known
+vulnerabilities.
+
+The reference deployment served the version reported by Cloudflare Builds for the reviewed
+commit. D1 had no pending migrations and Manage redirected signed-out visitors to Access.
+Live verification did not change any member or Access policy, exercise a real sign-in or
+confirm delivery to other households.
