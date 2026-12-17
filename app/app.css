@@ -2790,6 +2790,30 @@ button:disabled {
   width: 100%;
 }
 
+.family-correct-email summary {
+  color: var(--leaf-dark);
+}
+
+.family-correct-email form {
+  border-color: var(--leaf);
+  background: rgb(135 168 143 / 0.14);
+}
+
+.family-correct-email input {
+  width: 100%;
+  min-width: 0;
+  margin-block: 0.35rem 0.7rem;
+}
+
+.family-correct-email [role='alert'] {
+  color: var(--rust);
+  font-weight: 700;
+}
+
+.family-correct-email button {
+  width: 100%;
+}
+
 .family-copy-status {
   max-width: 13rem;
   color: var(--muted);

@@ -10,7 +10,8 @@ import {
   getFamilyInvitationForRepair,
   listFamilyPeople,
   markFamilyInvitationForCleanup,
-  prepareFamilyMemberRemoval
+  prepareFamilyMemberRemoval,
+  prepareWaitingEmailCorrection
 } from '../app/lib/db/family-members';
 import { ensureMemberForEmail } from '../app/lib/db/members';
 import {
@@ -33,6 +34,23 @@ async function removedMemberFixture() {
   await prepareFamilyMemberRemoval(env.DB, admin.id, member.id);
   await completeFamilyMemberRemoval(env.DB, member.id);
   return { admin, member, original };
+}
+
+async function waitingFixture() {
+  const admin = await ensureMemberForEmail(env.DB, 'admin@example.com', 'admin@example.com');
+  const invitation = await beginFamilyInvitation(env.DB, admin.id, {
+    email: 'wrong@example.com',
+    displayName: 'Taylor'
+  });
+  const policyId = crypto.randomUUID();
+  await activateFamilyInvitation(env.DB, invitation.id, policyId);
+  const list = (await listFamilyWishlists(env.DB, admin.id)).find(
+    (row) => row.owner.displayName === 'Taylor'
+  );
+  if (!list) throw new Error('Missing waiting wishlist');
+  const correct = (email: string) =>
+    prepareWaitingEmailCorrection(env.DB, admin.id, invitation.id, email);
+  return { admin, invitation, policyId, list, correct };
 }
 
 describe('family member administration', () => {
@@ -135,6 +153,125 @@ describe('family member administration', () => {
         role: 'member'
       })
     ]);
+  });
+
+  it('corrects an unclaimed invitation without moving its list, wishes or buying plans', async () => {
+    const { admin, invitation, list, policyId, correct } = await waitingFixture();
+    await createWishlistItem(env.DB, admin.id, list.id, {
+      title: 'A warm scarf',
+      visibility: 'everyone',
+      confirmReveal: 'yes',
+      notes: '',
+      productUrl: '',
+      imageUrl: '',
+      price: '',
+      priority: 'high'
+    });
+    const wish = (await listFamilyWishlists(env.DB, admin.id)).find((l) => l.id === list.id)
+      ?.items[0];
+    if (!wish) throw new Error('Missing wish');
+    await claimWishlistItem(env.DB, admin.id, wish.id);
+    const correction = await correct('  Right@Example.COM ');
+    expect(correction).toMatchObject({ email: 'right@example.com', accessPolicyId: policyId });
+    expect(correction.id).not.toBe(invitation.id);
+    await expect(ensureMemberForEmail(env.DB, invitation.email)).rejects.toThrow(
+      'completed family invitation'
+    );
+    await expect(ensureMemberForEmail(env.DB, correction.email)).rejects.toThrow(
+      'no longer has access'
+    );
+    await expect(activateFamilyInvitation(env.DB, invitation.id, policyId)).rejects.toThrow(
+      'could not be completed'
+    );
+    await activateFamilyInvitation(env.DB, correction.id, crypto.randomUUID());
+    await expect(
+      prepareFamilyMemberRemoval(env.DB, admin.id, list.owner.id, invitation.id)
+    ).rejects.toThrow('cannot be removed');
+    await expect(correct('late@example.com')).rejects.toThrow('invitation has changed');
+    const member = await ensureMemberForEmail(env.DB, correction.email);
+    expect(member).toMatchObject({ id: list.owner.id, wishlistId: list.id, displayName: 'Taylor' });
+    expect(
+      (await listFamilyWishlists(env.DB, member.id)).find((l) => l.id === list.id)?.items[0]
+    ).toMatchObject({ id: wish.id, claimVisibility: 'hidden' });
+    expect(
+      await env.DB.prepare('SELECT claimed_by_member_id FROM claims WHERE item_id=?1')
+        .bind(wish.id)
+        .first()
+    ).toEqual({ claimed_by_member_id: admin.id });
+    await expect(ensureMemberForEmail(env.DB, invitation.email)).rejects.toThrow(
+      'completed family invitation'
+    );
+  });
+
+  it('blocks corrections by ordinary members, duplicate identities and first-login races', async () => {
+    const { admin, invitation, correct } = await waitingFixture();
+    const other = await inviteAndProvisionMember(env.DB, admin, 'other@example.com', 'Taylor');
+    await expect(
+      prepareWaitingEmailCorrection(env.DB, other.id, invitation.id, 'new@example.com')
+    ).rejects.toThrow(FamilyMemberInputError);
+    await expect(correct('WRONG@example.com')).rejects.toThrow('different');
+    await expect(correct('invalid')).rejects.toThrow('complete');
+    await beginFamilyInvitation(env.DB, admin.id, {
+      email: 'pending@example.com',
+      displayName: 'Taylor'
+    });
+    for (const address of ['ADMIN@example.com', other.email, 'pending@example.com']) {
+      await expect(correct(address)).rejects.toThrow('already');
+    }
+    await prepareFamilyMemberRemoval(env.DB, admin.id, other.id);
+    await completeFamilyMemberRemoval(env.DB, other.id);
+    await expect(correct(other.email)).rejects.toThrow('already');
+    await ensureMemberForEmail(env.DB, invitation.email);
+    await expect(correct('new@example.com')).rejects.toThrow('invitation has changed');
+    expect(
+      (await listFamilyPeople(env.DB)).find((person) => person.email === invitation.email)?.status
+    ).toBe('joined');
+  });
+
+  it('accepts exactly one concurrent correction and blocks the old address', async () => {
+    const { invitation, correct } = await waitingFixture();
+    const results = await Promise.allSettled([correct('a@example.com'), correct('b@example.com')]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(
+      (await listFamilyPeople(env.DB)).filter((person) => person.status === 'attention')
+    ).toHaveLength(1);
+    await expect(ensureMemberForEmail(env.DB, invitation.email)).rejects.toThrow(
+      'completed family invitation'
+    );
+  });
+
+  it('cannot pass an account to another address while its owner is signing in', async () => {
+    const { invitation, correct } = await waitingFixture();
+    const results = await Promise.allSettled([
+      ensureMemberForEmail(env.DB, invitation.email),
+      correct('changed@example.com')
+    ]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    if (results[1].status === 'fulfilled') {
+      await activateFamilyInvitation(env.DB, results[1].value.id, crypto.randomUUID());
+      expect(
+        (await listFamilyPeople(env.DB)).find((p) => p.email === 'changed@example.com')?.status
+      ).toBe('waiting');
+    } else {
+      expect(
+        (await listFamilyPeople(env.DB)).find((p) => p.email === invitation.email)?.status
+      ).toBe('joined');
+    }
+  });
+
+  it('rolls back the invitation if changing the waiting member fails', async () => {
+    const { invitation, correct } = await waitingFixture();
+    await env.DB.prepare(
+      "CREATE TRIGGER fail_correction BEFORE UPDATE OF email ON members BEGIN SELECT RAISE(ABORT, 'test failure'); END"
+    ).run();
+    try {
+      await expect(correct('address@example.com')).rejects.toThrow('test failure');
+    } finally {
+      await env.DB.prepare('DROP TRIGGER fail_correction').run();
+    }
+    expect(await listFamilyPeople(env.DB)).toContainEqual(
+      expect.objectContaining({ id: invitation.id, status: 'waiting', email: invitation.email })
+    );
   });
 
   it('reuses the pre-created wishlist during concurrent first logins', async () => {

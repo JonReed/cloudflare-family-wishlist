@@ -113,6 +113,20 @@ also reject disabled owners, including stale form submissions, preserving their 
 An interrupted removal remains visible and can be finished safely; deleting an already absent policy
 is idempotent.
 
+After removal the route forces a document navigation so Access can ask the organiser to sign
+in again. If a background add fails to reach the server or loses its response, the form lets the
+organiser reload Manage and check the list. The browser never automatically repeats the submission.
+
+Before first sign-in, an organiser can correct an active invitation's email. In one D1 batch the
+guarded update changes both email records, rotates the invitation ID, pauses the member and records
+`cleanup_required` with the old policy ID. This prevents admission from either address during the
+change. First sign-in checks the verified email as well as the member ID. Whichever write wins
+prevents the other from taking over a joined account. Occupied and retained addresses are excluded.
+The Worker deletes the old policy and creates a new exact-email policy. It uses the same activation
+and repair paths as re-invitation. The member, wishlist, wishes, links and claims keep their IDs.
+No application-wide sign-out is needed for a correction because the original identity has never
+signed in and can no longer resolve this member.
+
 Re-inviting a removed email replaces only a fully `revoked` invitation with a fresh `pending`
 invitation ID. Active members and unfinished admission or removal states still block duplicate adds;
 the conditional write permits only one concurrent re-invitation. The retained member stays disabled

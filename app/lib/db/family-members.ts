@@ -379,10 +379,90 @@ export async function getFamilyInvitationForRepair(
   };
 }
 
+/**
+ * Move a waiting member and their invitation together. Neither email can use
+ * the list until Access succeeds. Keep the old policy ID for interrupted
+ * corrections and rotate the invitation ID to invalidate stale forms.
+ */
+export async function prepareWaitingEmailCorrection(
+  db: D1Database,
+  adminMemberId: string,
+  invitationId: FormDataEntryValue | null,
+  newEmail: FormDataEntryValue | null
+): Promise<{ id: string; email: string; accessPolicyId: string }> {
+  const email = normaliseInvitationEmail(newEmail);
+  const stale =
+    'This invitation has changed. You can only correct an email before the person first signs in.';
+  if (typeof invitationId !== 'string' || !invitationId) throw new FamilyMemberInputError(stale);
+  const target = await db
+    .prepare(
+      `SELECT m.id, m.email, i.access_policy_id,
+            EXISTS(SELECT 1 FROM members WHERE email = ?3 COLLATE NOCASE)
+            OR EXISTS(SELECT 1 FROM family_invitations WHERE email = ?3 COLLATE NOCASE) AS taken
+     FROM family_invitations i
+     JOIN members m ON m.email = i.email COLLATE NOCASE
+     JOIN members organiser ON organiser.id = ?1
+     WHERE i.id = ?2 AND i.status = 'active' AND i.access_policy_id IS NOT NULL
+       AND m.role = 'member' AND m.first_signed_in_at IS NULL AND m.disabled_at IS NULL
+       AND organiser.role = 'admin' AND organiser.disabled_at IS NULL`
+    )
+    .bind(adminMemberId, invitationId, email)
+    .first<{
+      id: string;
+      email: string;
+      access_policy_id: string;
+      taken: number;
+    }>();
+  if (!target) throw new FamilyMemberInputError(stale);
+  if (target.email.toLowerCase() === email) {
+    throw new FamilyMemberInputError('Enter a different sign-in email.');
+  }
+  if (target.taken) {
+    throw new FamilyMemberInputError(
+      'That email is already linked to a family member or invitation. Choose a different address.'
+    );
+  }
+
+  // Repeat the guards inside the transaction. A first login or another change
+  // can win after the read above. Only this batch knows the fresh ID.
+  const id = crypto.randomUUID();
+  const [invitation, member] = await db.batch([
+    db
+      .prepare(
+        `UPDATE family_invitations SET id = ?1, email = ?2, status = 'cleanup_required'
+       WHERE id = ?3 AND status = 'active' AND access_policy_id = ?4
+         AND EXISTS (SELECT 1 FROM members WHERE id = ?5 AND role = 'admin' AND disabled_at IS NULL)
+         AND EXISTS (
+           SELECT 1 FROM members m WHERE m.id = ?6 AND m.role = 'member'
+             AND m.email = family_invitations.email COLLATE NOCASE
+             AND m.disabled_at IS NULL AND m.first_signed_in_at IS NULL
+         )
+         AND NOT EXISTS (SELECT 1 FROM members WHERE email = ?2 COLLATE NOCASE)
+         AND NOT EXISTS (SELECT 1 FROM family_invitations WHERE email = ?2 COLLATE NOCASE)`
+      )
+      .bind(id, email, invitationId, target.access_policy_id, adminMemberId, target.id),
+    db
+      .prepare(
+        `UPDATE members
+       SET email = ?1, disabled_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+       WHERE id = ?2 AND EXISTS (
+         SELECT 1 FROM family_invitations WHERE id = ?3 AND status = 'cleanup_required'
+       )`
+      )
+      .bind(email, target.id, id)
+  ]);
+  if (invitation.meta.changes !== 1 || member.meta.changes !== 1) {
+    throw new FamilyMemberInputError(stale);
+  }
+  return { id, email, accessPolicyId: target.access_policy_id };
+}
+
 export async function prepareFamilyMemberRemoval(
   db: D1Database,
   adminMemberId: string,
-  memberId: string
+  memberId: string,
+  invitationId: string | null = null
 ): Promise<FamilyMemberRemoval> {
   const target = await db
     .prepare(
@@ -398,12 +478,13 @@ export async function prepareFamilyMemberRemoval(
        INNER JOIN family_invitations
          ON family_invitations.email = target.email COLLATE NOCASE
        WHERE target.id = ?2
+         AND (?3 IS NULL OR family_invitations.id = ?3)
          AND admin.role = 'admin'
          AND admin.disabled_at IS NULL
          AND target.role = 'member'
          AND family_invitations.status IN ('active', 'revocation_required')`
     )
-    .bind(adminMemberId, memberId)
+    .bind(adminMemberId, memberId, invitationId)
     .first<{
       id: string;
       email: string;
@@ -423,9 +504,13 @@ export async function prepareFamilyMemberRemoval(
         `UPDATE members
          SET disabled_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ?1 AND role = 'member' AND disabled_at IS NULL`
+         WHERE id = ?1 AND role = 'member' AND disabled_at IS NULL
+           AND email = ?2 COLLATE NOCASE AND EXISTS (
+             SELECT 1 FROM family_invitations WHERE email = ?2 COLLATE NOCASE
+               AND access_policy_id = ?3 AND status = 'active'
+           )`
       )
-      .bind(target.id)
+      .bind(target.id, target.email, target.access_policy_id)
       .run();
     if (!result.success || result.meta.changes !== 1) {
       throw new FamilyMemberInputError(

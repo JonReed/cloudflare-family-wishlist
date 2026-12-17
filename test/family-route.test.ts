@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cloudflareContext, identityContext, type RuntimeEnv } from '../app/lib/context';
 import { listFamilyPeople } from '../app/lib/db/family-members';
 import { ensureMemberForEmail } from '../app/lib/db/members';
-import { action } from '../app/routes/family';
+import { action, clientAction } from '../app/routes/family';
 
 const organiserEmail = 'route-admin@example.com';
 
@@ -69,6 +69,20 @@ function removeMemberRequest(memberId: string): Request {
   });
 }
 
+function correctionRequest(invitationId: string, ...emails: string[]) {
+  const body = new URLSearchParams({ intent: 'correct-email', invitationId });
+  for (const email of emails) body.append('newEmail', email);
+  return new Request('https://wishlist.example/family', { method: 'POST', body });
+}
+
+async function waitingPerson() {
+  await submitFamilyRequest(addMemberRequest('before@example.com', true));
+  const person = (await listFamilyPeople(env.DB)).find((row) => row.status === 'waiting');
+  if (!person?.memberId) throw new Error('Expected an invited person');
+  vi.mocked(fetch).mockClear();
+  return { ...person, memberId: person.memberId };
+}
+
 describe('family route', () => {
   beforeEach(async () => {
     await env.DB.batch([
@@ -85,6 +99,171 @@ describe('family route', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
+
+  it('reloads Manage as a document after revocation and permits a different email with the same name', async () => {
+    const person = await waitingPerson();
+    const response = await submitFamilyRequest(removeMemberRequest(person.memberId));
+    if (!(response instanceof Response)) throw new Error('Expected a document redirect');
+    expect(response.status).toBe(303);
+    expect(response.headers.get('Location')).toBe('/family?removed=1');
+    expect(response.headers.get('X-Remix-Reload-Document')).toBe('true');
+    expect(vi.mocked(fetch).mock.calls[1]?.[0]).toContain('/revoke_tokens');
+    expect(await submitFamilyRequest(addMemberRequest('after@example.com', true))).toEqual({
+      added: true
+    });
+    const replacement = (await listFamilyPeople(env.DB)).find((p) => p.status === 'waiting');
+    expect(replacement?.displayName).toBe(person.displayName);
+    expect(replacement?.memberId).not.toBe(person.memberId);
+  });
+
+  it('offers a fresh sign-in without repeating an interrupted add', async () => {
+    const request = addMemberRequest('new@example.com', true);
+    const serverAction = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    const result = await clientAction({
+      request,
+      serverAction,
+      params: {},
+      url: new URL(request.url),
+      pattern: '/family',
+      context: actionContext()
+    });
+    expect(result).toMatchObject({ data: { checkFamily: true }, init: { status: 503 } });
+    expect(serverAction).toHaveBeenCalledOnce();
+    await expect(
+      clientAction({
+        request: removeMemberRequest('unrelated'),
+        serverAction,
+        params: {},
+        url: new URL(request.url),
+        pattern: '/family',
+        context: actionContext()
+      })
+    ).rejects.toThrow('Failed to fetch');
+  });
+
+  it('only replaces the waiting person’s exact policy, without revoking family sessions', async () => {
+    const person = await waitingPerson();
+    const old = await env.DB.prepare('SELECT access_policy_id FROM family_invitations WHERE id=?1')
+      .bind(person.id)
+      .first<{ access_policy_id: string }>();
+    const result = await submitFamilyRequest(correctionRequest(person.id, ' After@Example.com '));
+    if (!(result instanceof Response)) throw new Error('Expected correction to redirect');
+    expect(result.headers.get('Location')).toContain('email=corrected');
+    const calls = vi.mocked(fetch).mock.calls;
+    expect(calls.map((call) => call[1]?.method)).toEqual(['DELETE', 'POST']);
+    expect(calls[0]?.[0]).toContain('/policies/' + old?.access_policy_id);
+    const body = calls[1]?.[1]?.body;
+    if (typeof body !== 'string') throw new Error('Expected a policy body');
+    expect(JSON.parse(body)).toMatchObject({
+      decision: 'allow',
+      include: [{ email: { email: 'after@example.com' } }]
+    });
+    const invitation = (await listFamilyPeople(env.DB)).find((p) => p.status === 'waiting');
+    expect(invitation).toMatchObject({ memberId: person.memberId, email: 'after@example.com' });
+    expect(invitation?.id).not.toBe(person.id);
+  });
+
+  it('rejects malformed, duplicate and stale corrections before calling Access', async () => {
+    const person = await waitingPerson();
+    for (const emails of [[], ['bad'], [organiserEmail], ['a@example.com', 'b@example.com']]) {
+      expect(await submitFamilyRequest(correctionRequest(person.id, ...emails))).toMatchObject({
+        init: { status: 400 }
+      });
+    }
+    await ensureMemberForEmail(env.DB, person.email);
+    expect(
+      await submitFamilyRequest(correctionRequest(person.id, 'new@example.com'))
+    ).toMatchObject({ init: { status: 400 } });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each(['delete', 'grant', 'activation'])(
+    'keeps an interrupted correction closed and repairable after a %s failure',
+    async (stage) => {
+      const person = await waitingPerson();
+      const policyId = crypto.randomUUID();
+      const mock = vi.mocked(fetch);
+      mock.mockImplementation(async (_url, init) => {
+        await expect(ensureMemberForEmail(env.DB, person.email)).rejects.toThrow(
+          'completed family invitation'
+        );
+        await expect(ensureMemberForEmail(env.DB, 'after@example.com')).rejects.toThrow(
+          'no longer has access'
+        );
+        if (
+          (stage === 'delete' && init?.method === 'DELETE') ||
+          (stage === 'grant' && init?.method === 'POST')
+        )
+          return Response.json({ success: false }, { status: 503 });
+        return Response.json({ success: true, result: { id: policyId } });
+      });
+      if (stage === 'activation')
+        await env.DB.prepare(
+          "CREATE TRIGGER block_activation BEFORE UPDATE ON family_invitations WHEN NEW.status='active' BEGIN SELECT RAISE(ABORT, 'test failure'); END"
+        ).run();
+      try {
+        const response = await submitFamilyRequest(
+          correctionRequest(person.id, 'after@example.com')
+        );
+        if (!(response instanceof Response)) throw new Error('Expected repair redirect');
+        expect(response.headers.get('Location')).toContain('email=paused');
+      } finally {
+        await env.DB.prepare('DROP TRIGGER IF EXISTS block_activation').run();
+      }
+      expect(mock.mock.calls.map((call) => call[1]?.method)).toEqual(
+        stage === 'delete' ? ['DELETE'] : ['DELETE', 'POST']
+      );
+      const paused = (await listFamilyPeople(env.DB)).find((p) => p.status === 'attention');
+      if (!paused) throw new Error('Expected an invitation to repair');
+      expect(paused.email).toBe('after@example.com');
+      await expect(ensureMemberForEmail(env.DB, paused.email)).rejects.toThrow(
+        'no longer has access'
+      );
+      const policies =
+        stage === 'activation'
+          ? [
+              {
+                id: policyId,
+                name: 'Family Wishlist member ' + paused.id.slice(0, 8),
+                decision: 'allow',
+                include: [{ email: { email: paused.email } }]
+              }
+            ]
+          : [];
+      mock
+        .mockReset()
+        .mockResolvedValueOnce(
+          Response.json({
+            success: true,
+            result: policies,
+            result_info: {
+              page: 1,
+              total_pages: 1,
+              count: policies.length,
+              total_count: policies.length
+            }
+          })
+        )
+        .mockImplementation(() =>
+          Promise.resolve(Response.json({ success: true, result: { id: policyId } }))
+        );
+      await submitFamilyRequest(
+        new Request('https://wishlist.example/family', {
+          method: 'POST',
+          body: new URLSearchParams({ intent: 'repair-invitation', invitationId: paused.id })
+        })
+      );
+      expect(mock.mock.calls.map((call) => call[1]?.method)).toEqual(
+        stage === 'activation' ? ['GET'] : ['GET', 'DELETE', 'POST']
+      );
+      await expect(ensureMemberForEmail(env.DB, paused.email)).resolves.toMatchObject({
+        id: person.memberId
+      });
+      await expect(ensureMemberForEmail(env.DB, person.email)).rejects.toThrow(
+        'completed family invitation'
+      );
+    }
+  );
 
   it('returns structured success for an enhanced add after provisioning the member', async () => {
     const request = addMemberRequest('jamie@example.com', true);
@@ -165,7 +344,8 @@ describe('family route', () => {
 
     const result = await submitFamilyRequest(addMemberRequest(member.email, true));
     expect(result).toMatchObject({ init: { status: 400 } });
-    if (!('data' in result)) throw new Error('Expected an action error');
+    if (!('data' in result) || !('error' in result.data))
+      throw new Error('Expected an action error');
     expect(result.data.error).toContain('Cloudflare could not add');
     await expect(ensureMemberForEmail(env.DB, member.email)).rejects.toThrow(
       'no longer has access'

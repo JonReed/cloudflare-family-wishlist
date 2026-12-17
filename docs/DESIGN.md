@@ -93,6 +93,11 @@ a second explicit action. Its warning must say that the person can no longer sig
 be signed out once, and the person's wishlist and wishes are kept but hidden from everyone until
 the organiser adds them again.
 
+Place **Correct email** alongside **Copy sign-in details** only for people who have never signed
+in. Pre-fill the current email, explain that their wishlist stays with them and keep errors next
+to the field. If an add is interrupted, offer **Reload Manage** so the organiser can check the
+family list before trying again.
+
 **Manage** is the single creation and management surface for sharing links. A visible
 **Share this list** shortcut in the active wishlist heading opens that page's **Sharing links**
 section with the current list ticked. Visiting the section directly leaves checkboxes unticked.

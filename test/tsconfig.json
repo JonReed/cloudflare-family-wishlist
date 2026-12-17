@@ -42,6 +42,7 @@
     "../.react-router/types/app/routes/+types/shared-wishlist.ts",
     "../app/components/remove-wish-form.tsx",
     "../app/components/stop-sharing-form.tsx",
+    "../app/components/family-member-email.tsx",
     "../app/components/family-member-removal.tsx",
     "../app/components/in-place-action-form.tsx",
     "../app/components/unavailable-gift-dialog.tsx",

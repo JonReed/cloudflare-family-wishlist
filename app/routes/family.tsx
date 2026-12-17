@@ -1,6 +1,7 @@
-import { data, Form, redirect } from 'react-router';
+import { data, Form, redirect, redirectDocument } from 'react-router';
 
 import { AddFamilyMemberForm } from '../components/add-family-member-form';
+import { FamilyMemberEmail, type EmailCorrectionError } from '../components/family-member-email';
 import { FamilyMemberRemoval } from '../components/family-member-removal';
 import { FamilySharing } from '../components/family-sharing';
 import { FamilySettings } from '../components/family-settings';
@@ -28,6 +29,7 @@ import {
   listFamilyPeople,
   markFamilyInvitationForCleanup,
   prepareFamilyMemberRemoval,
+  prepareWaitingEmailCorrection,
   type FamilyPerson
 } from '../lib/db/family-members';
 import { ensureMemberForEmail } from '../lib/db/members';
@@ -97,11 +99,38 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     invitationUrl: new URL('/', request.url).toString(),
     added: isOrganiser && url.searchParams.get('added') === '1',
     repaired: isOrganiser && url.searchParams.get('repaired') === '1',
-    removed: isOrganiser && url.searchParams.get('removed') === '1'
+    removed: isOrganiser && url.searchParams.get('removed') === '1',
+    corrected: isOrganiser && url.searchParams.get('email') === 'corrected',
+    correctionPaused: isOrganiser && url.searchParams.get('email') === 'paused'
   };
 }
 
+// Access can redirect an expired background request to its sign-in page.
+// Preserve the draft and let the organiser check Manage before resubmitting.
+export async function clientAction({ request, serverAction }: Route.ClientActionArgs) {
+  const submission = request.clone();
+  try {
+    return await serverAction();
+  } catch (error) {
+    if (request.signal.aborted || !(error instanceof TypeError)) throw error;
+    const fields = await submission.formData();
+    if (fields.get('intent') !== 'add-member' || fields.get('enhancedAddMember') !== 'true') {
+      throw error;
+    }
+    return data(
+      {
+        error: 'We couldn’t confirm whether they were added. You may need to sign in again.',
+        checkFamily: true
+      },
+      { status: 503 }
+    );
+  }
+}
+
 export async function action({ request, context }: Route.ActionArgs) {
+  if (request.method !== 'POST') {
+    return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+  }
   const { env } = context.get(cloudflareContext);
   const identity = context.get(identityContext);
   const member = await ensureMemberForEmail(
@@ -167,9 +196,6 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   if (intent === 'save-family-settings' || intent === 'save-wish-settings') {
     const settingsError = intent === 'save-wish-settings' ? ('wishes' as const) : true;
-    if (request.method !== 'POST') {
-      return new Response(null, { status: 405, headers: { Allow: 'POST' } });
-    }
     if (member.role !== 'admin') {
       return data(
         { error: 'Only the family organiser can change family settings.', settingsError },
@@ -215,7 +241,45 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   if (member.role !== 'admin') return redirect('/');
 
+  if (intent === 'correct-email') {
+    const invitationId = formData.get('invitationId');
+    const newEmail = formData.get('newEmail');
+    let correction;
+    try {
+      if (['intent', 'invitationId', 'newEmail'].some((key) => formData.getAll(key).length !== 1)) {
+        throw new FamilyMemberInputError('Check the invitation and enter one sign-in email.');
+      }
+      correction = await prepareWaitingEmailCorrection(env.DB, member.id, invitationId, newEmail);
+    } catch (error) {
+      if (!(error instanceof FamilyMemberInputError)) throw error;
+      return data(
+        {
+          correctionError: error.message,
+          invitationId: typeof invitationId === 'string' ? invitationId.slice(0, 36) : '',
+          newEmail: typeof newEmail === 'string' ? newEmail.slice(0, 254) : ''
+        },
+        { status: 400 }
+      );
+    }
+
+    try {
+      // The original address never signed in and can no longer resolve a
+      // member. Replace only its policy, keeping other family sessions alive.
+      await revokeFamilyMemberAccess(env, correction.accessPolicyId);
+      const policyId = await grantFamilyMemberAccess(env, correction.id, correction.email);
+      await activateFamilyInvitation(env.DB, correction.id, policyId);
+    } catch {
+      // A grant can succeed even if its response is lost. Repair reconciles
+      // the exact policy name and address before issuing another grant.
+      return redirect('/family?email=paused#family-email-result', 303);
+    }
+    return redirect('/family?email=corrected#family-email-result', 303);
+  }
+
   try {
+    if (formData.getAll('intent').length !== 1) {
+      throw new FamilyMemberInputError('Refresh the page and try again.');
+    }
     if (intent === 'repair-invitation') {
       const invitationId = formData.get('invitationId');
       if (typeof invitationId !== 'string') {
@@ -234,16 +298,24 @@ export async function action({ request, context }: Route.ActionArgs) {
 
     if (intent === 'remove-member') {
       const memberId = formData.get('memberId');
-      if (typeof memberId !== 'string') {
+      const invitationId = formData.get('invitationId');
+      if (
+        typeof memberId !== 'string' ||
+        (invitationId !== null && typeof invitationId !== 'string')
+      ) {
         throw new FamilyMemberInputError('Choose a family member to remove.');
       }
-      const removal = await prepareFamilyMemberRemoval(env.DB, member.id, memberId);
+      const removal = await prepareFamilyMemberRemoval(env.DB, member.id, memberId, invitationId);
       await revokeFamilyMemberAccess(env, removal.accessPolicyId);
       await revokeFamilyAccessSessions(env);
       await completeFamilyMemberRemoval(env.DB, removal.memberId);
-      return redirect('/family?removed=1');
+      // A normal router revalidation may now receive the Access login page.
+      return redirectDocument('/family?removed=1', 303);
     }
 
+    if (intent !== 'add-member') {
+      throw new FamilyMemberInputError('Refresh the page and try again.');
+    }
     const invitation = await beginFamilyInvitation(env.DB, member.id, {
       displayName: displayNameValue,
       email: emailValue
@@ -354,10 +426,12 @@ function formatFamilyDate(value: string): string {
 
 function FamilyPersonRow({
   person,
-  invitationUrl
+  invitationUrl,
+  correction
 }: {
   person: FamilyPerson;
   invitationUrl: string;
+  correction?: EmailCorrectionError;
 }) {
   const date = formatFamilyDate(
     person.status === 'joined' || person.status === 'removing' ? person.joinedAt : person.invitedAt
@@ -406,7 +480,14 @@ function FamilyPersonRow({
           </button>
           <span className="family-copy-status" role="status" aria-live="polite" />
           {person.memberId ? (
-            <FamilyMemberRemoval displayName={person.displayName} memberId={person.memberId} />
+            <>
+              <FamilyMemberEmail person={person} correction={correction} />
+              <FamilyMemberRemoval
+                displayName={person.displayName}
+                memberId={person.memberId}
+                invitationId={person.id}
+              />
+            </>
           ) : null}
         </div>
       ) : null}
@@ -449,6 +530,7 @@ export default function Family({ loaderData, actionData }: Route.ComponentProps)
       ? actionData.error
       : null;
   const submittedValues = actionData && 'values' in actionData ? actionData.values : undefined;
+  const correction = actionData && 'correctionError' in actionData ? actionData : undefined;
 
   return (
     <div className="site-shell">
@@ -493,7 +575,30 @@ export default function Family({ loaderData, actionData }: Route.ComponentProps)
             </div>
           ) : null}
 
-          {loaderData.removed ? (
+          {loaderData.corrected && !actionData ? (
+            <div
+              role="status"
+              className="profile-saved family-page-message"
+              id="family-email-result"
+            >
+              Sign-in email updated. Their wishlist and wishes are unchanged.
+            </div>
+          ) : null}
+          {loaderData.correctionPaused && !actionData ? (
+            <div role="alert" className="form-alert family-page-message" id="family-email-result">
+              The new email is saved, but access is paused. Choose{' '}
+              <strong>Finish adding them</strong> beside their name to try again.
+            </div>
+          ) : null}
+          {correction &&
+          !loaderData.people.some(
+            (person) => person.status === 'waiting' && person.id === correction.invitationId
+          ) ? (
+            <div role="alert" className="form-alert family-page-message">
+              {correction.correctionError}
+            </div>
+          ) : null}
+          {loaderData.removed && !actionData ? (
             <div role="status" className="profile-saved family-page-message">
               Their access has been removed. Everyone was signed out so the change takes effect.
             </div>
@@ -517,6 +622,7 @@ export default function Family({ loaderData, actionData }: Route.ComponentProps)
                       key={`${person.status}-${person.id}`}
                       person={person}
                       invitationUrl={loaderData.invitationUrl}
+                      correction={correction?.invitationId === person.id ? correction : undefined}
                     />
                   ))}
                 </ul>
@@ -538,12 +644,20 @@ export default function Family({ loaderData, actionData }: Route.ComponentProps)
                   className="profile-form family-add-form"
                   serverSucceeded={loaderData.added}
                 >
-                  {({ error, isPending, succeeded }) => (
+                  {({ error, checkFamily, isPending, succeeded }) => (
                     <>
                       <input type="hidden" name="intent" value="add-member" />
                       {(error ?? navigationError) ? (
                         <div role="alert" className="form-alert profile-alert">
-                          <strong>Sorry, that didn’t work.</strong> {error ?? navigationError}
+                          {checkFamily ? null : <strong>Sorry, that didn’t work. </strong>}
+                          {error ?? navigationError}
+                          {checkFamily ? (
+                            <>
+                              {' '}
+                              <a href="/family">Reload Manage</a> and check the family list before
+                              trying again.
+                            </>
+                          ) : null}
                         </div>
                       ) : null}
 

@@ -176,15 +176,36 @@ A changed photo may take a few minutes to appear. Photos stay within the signed-
 
 The organiser uses **Manage** to invite people by their exact email address. The wishlist does not
 send invitation emails. Once added, people can sign in from the wishlist homepage using that email.
-**Copy sign-in details** is an optional way to share the homepage address and instructions; there is
-no invitation to accept. This organiser
-role controls admission, not exclusive ownership of everybody's lists.
+**Copy sign-in details** lets you share the homepage address and instructions. Two people can have
+the same name. Each person needs their own sign-in email.
+
+### Fix a mistyped email
+
+The organiser can correct an email until the person first signs in. After that the address is
+locked to protect their private ideas and reservations.
+
+1. Open **Manage**. **Done when** you can see **Family members**.
+2. Choose **Correct email** beside the person marked **Not signed in yet**. **Done when** their
+   current address appears in the email box.
+3. Replace it with their correct address. **Done when** the spelling matches the address they’ll use.
+4. Choose **Save email**. **Done when** the new address appears beside their name. Their wishlist
+   stays the same and everyone else stays signed in.
+
+If access is paused, check the address and choose **Finish adding them**. Wait for **Not signed in
+yet** before sharing their updated sign-in details. If it still fails, ask the person who set up
+the wishlist for help.
+
+### Remove or restore access
 
 Removing someone’s access keeps their wishlist and wishes, but hides their list from everyone,
 including people with an existing viewing link. A link sharing several lists keeps showing the other
 enabled members' lists. Once removal has finished, the organiser can use **Add someone** with the
 same email address to restore their list and its existing viewing links. If Manage says the
 removal needs attention, choose **Finish removal** before adding them again.
+
+Removal signs everyone out, including the organiser. Sign back in if asked. If an add is interrupted,
+choose **Reload Manage** and check whether the person is already listed before trying again.
+Adding a different address after removal creates a separate wishlist, even if the name is the same.
 
 If sign-in fails, check you used the invited email address and ask your organiser to check access.
 For hosting or update problems, the organiser can use the

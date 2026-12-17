@@ -2,10 +2,12 @@ import { Form } from 'react-router';
 
 export function FamilyMemberRemoval({
   displayName,
-  memberId
+  memberId,
+  invitationId
 }: {
   displayName: string;
   memberId: string;
+  invitationId?: string;
 }) {
   return (
     <details className="family-remove-access">
@@ -19,6 +21,7 @@ export function FamilyMemberRemoval({
         <Form method="post">
           <input type="hidden" name="intent" value="remove-member" />
           <input type="hidden" name="memberId" value={memberId} />
+          {invitationId ? <input type="hidden" name="invitationId" value={invitationId} /> : null}
           <button type="submit" className="button-danger">
             Yes, remove their access
           </button>

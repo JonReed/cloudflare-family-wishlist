@@ -196,7 +196,7 @@ describe('family sharing route', () => {
     expect(loaded.shareLinks).toHaveLength(1);
   });
 
-  it.each(['add-member', 'repair-invitation', 'remove-member'])(
+  it.each(['add-member', 'repair-invitation', 'remove-member', 'correct-email'])(
     'keeps %s organiser-only',
     async (intent) => {
       const admin = await ensureMemberForEmail(env.DB, organiserEmail, organiserEmail);

@@ -27,6 +27,11 @@ The wishlist is immediately available for family members to add wishes, even bef
 in. First sign-in reuses that member and wishlist by email and preserves all existing wishes. The
 initial organiser is the only person whose record is created at first sign-in.
 
+Two people can have the same display name. Until someone first signs in, the organiser can use
+**Correct email** to fix their address without losing the wishlist or signing out the family.
+Addresses already linked to another invitation or a retained account cannot be used. Once a person
+has signed in, their address is locked to protect private wishes and buying plans.
+
 The application records who has not signed in yet and offers optional sign-in details for the organiser
 to share through email, WhatsApp or any preferred private channel. The message contains the ordinary
 wishlist homepage and the email to use; access is already ready, with nothing to accept. Cloudflare handles sign-in, so

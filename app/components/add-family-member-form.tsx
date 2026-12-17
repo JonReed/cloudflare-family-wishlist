@@ -4,10 +4,12 @@ import { useFetcher, type FetcherFormProps } from 'react-router';
 type AddFamilyMemberResult = {
   added?: boolean;
   error?: string;
+  checkFamily?: boolean;
 };
 
 export type AddFamilyMemberFormState = {
   error: string | null;
+  checkFamily: boolean;
   isPending: boolean;
   succeeded: boolean;
 };
@@ -92,7 +94,12 @@ export function AddFamilyMemberForm({
         name="enhancedAddMember"
         defaultValue="false"
       />
-      {children({ error, isPending, succeeded })}
+      {children({
+        error,
+        checkFamily: !!error && fetcher.data?.checkFamily === true,
+        isPending,
+        succeeded
+      })}
     </fetcher.Form>
   );
 }

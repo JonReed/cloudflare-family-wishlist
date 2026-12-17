@@ -143,13 +143,21 @@ export async function ensureMemberForEmail(
     if (!existing.signedIn) {
       await db
         .prepare(
-          `UPDATE members SET first_signed_in_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1 AND first_signed_in_at IS NULL AND disabled_at IS NULL`
+          `UPDATE members SET first_signed_in_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?1 AND email = ?2 COLLATE NOCASE
+             AND first_signed_in_at IS NULL AND disabled_at IS NULL`
         )
-        .bind(existing.member.id)
+        .bind(existing.member.id, email)
         .run();
       const current = await findMemberWithWishlist(db, email);
-      if (!current || current.disabled)
+      if (
+        !current ||
+        current.disabled ||
+        !current.signedIn ||
+        current.member.id !== existing.member.id
+      )
         throw new MemberAdmissionError('This person no longer has access to this family wishlist.');
+      return current.member;
     }
     return existing.member;
   }

@@ -213,6 +213,9 @@ after reading the account-specific private handoff and verifying the active Wran
   `INITIAL_ORGANISER_EMAIL`; local development may use its fixed loopback-only identity.
 - Disable a removed member in D1 before deleting their Access policy, revoke application sessions,
   and preserve their wishlist and history. Keep interrupted invitations and removals repairable.
+- Only the organiser can correct a waiting member's email. Guard first sign-in and correction
+  against each other in SQL. Test stale submissions, duplicate addresses, policy failures and
+  recovery without ever admitting both identities or transferring a joined member's data.
 - Filter disabled owners from family/public reads, and reject stale wish,
   claim and sharing mutations. Keep the retained data hidden until re-invitation succeeds.
 - Keep visibility, active membership and the current organiser policy inside the guarded SQL
